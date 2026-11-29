@@ -7,15 +7,45 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Cek sintaks JavaScript
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cek sintaks semua modul JavaScript
         run: |
-          node --check src/main.js
-          node --check src/core/config.js
-          node --check src/core/utils.js
-          node --check src/core/bus.js
-          node --check src/core/scheduler.js
+          fail=0
+          while IFS= read -r file; do
+            node --check "$file" || { echo "GAGAL: $file"; fail=1; }
+          done < <(find src -name "*.js" -type f)
+          test "$fail" -eq 0
           echo "JS SYNTAX OK"
+
+      - name: Cek semua JSON valid
+        run: |
+          for file in $(find config src/data src/i18n -name "*.json" -type f); do
+            node -e "JSON.parse(require('fs').readFileSync('$file','utf8'))" || { echo "JSON RUSAK: $file"; exit 1; }
+          done
+          echo "JSON OK"
+
+      - name: Cek semua modul bisa diimpor
+        run: node tests/import-check.mjs
+
+      - name: Tes unit & integrasi
+        run: node tests/run.mjs
+
       - name: Cek file wajib ada
         run: |
           test -f index.html && echo "index.html OK"
           test -f README.md && echo "README.md OK"
+          test -f src/main.js && echo "src/main.js OK"
+          test -f src/render/renderer.js && echo "renderer OK"
+          test -f assets/icons/icon-192.png && echo "ikon PWA OK"
+
+      - name: Larangan emoji di kode game
+        run: |
+          if grep -rPn '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]' src config index.html; then
+            echo "Ditemukan emoji di kode game — lihat aturan README."
+            exit 1
+          fi
+          echo "Tidak ada emoji OK"

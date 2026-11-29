@@ -7,6 +7,15 @@ Fase pengembangan untuk solo dev, HP Android 4GB/128GB, modal Rp0.
 - Grid dunia, ekosistem dasar, bencana, tool Tuhan
 - Deploy gratis: GitHub Pages / Netlify Drop / itch.io
 
+## Fase 0.5 — Padang Isometrik Kosong (SELESAI)
+- Renderer isometrik 2:1 dengan tebing, pesisir, properti pohon/batu
+- Generator landai ber-seed: danau, sungai, hutan, garis pantai
+- Kamera pan/cubit-zoom + lemparan, peta kecil, kisi opsional
+- HUD jam/hari/dana/penduduk, bilah alat, panel info ubin, panel bantuan
+- Jam simulasi tick-based 24 jam, kecepatan 1x/2x/4x
+- Tes unit + CI (sintaks, JSON, tes, larangan emoji)
+- Belum ada pembangunan/bangunan — sengaja, ini fondasi visual
+
 ## Fase 1 — Sistem Intian (MVP)
 - Musim & cuaca (hujan, salju, efek ke tumbuh)
 - Penyakit / wabah pada makhluk
