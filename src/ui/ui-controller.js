@@ -102,10 +102,13 @@ export class UiController {
         break;
       }
       case "sun": {
-        // Lompat ke pagi/sore berikutnya untuk melihat efek cahaya.
-        clock.hours = clock.hours >= 6 && clock.hours < 19 ? 20.5 : 6.5;
-        if (clock.hours >= 24) clock.hours -= 24;
-        this.toast.show("Waktu: " + clock.phaseLabel(), 1400);
+        // Putar siklus suasana alam: Pagi -> Siang -> Sore -> Malam
+        const h = clock.hours;
+        if (h < 10) clock.hours = 12.5;
+        else if (h < 15.5) clock.hours = 17.5;
+        else if (h < 19) clock.hours = 21.5;
+        else clock.hours = 6.75;
+        this.toast.show("Suasana: " + clock.phaseLabel(), 1400);
         break;
       }
       case "grid": {

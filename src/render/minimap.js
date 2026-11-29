@@ -82,6 +82,7 @@ export class Minimap {
       }
     }
     this.cacheVersion = this.world.version;
+    this._lastDrawKey = "";
   }
 
   /**
@@ -91,6 +92,13 @@ export class Minimap {
   draw(camera, state = {}) {
     if (!this.ctx || !this.visible) return;
     if (this.cacheVersion !== this.world.version) this.buildCache();
+
+    const ht = state.hoverTile;
+    const drawKey = (camera ? `${Math.round(camera.x * 2)},${Math.round(camera.y * 2)},${camera.zoom.toFixed(2)}` : "")
+      + "|" + (ht ? `${ht.tx},${ht.ty}` : "")
+      + "|" + this.cacheVersion;
+    if (drawKey === this._lastDrawKey) return;
+    this._lastDrawKey = drawKey;
 
     const ctx = this.ctx;
     const dpr = this.dpr;

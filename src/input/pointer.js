@@ -28,11 +28,14 @@ export class PointerInput {
     this.moved = 0;
     this.pinchStartDist = 0;
     this.pinchStartZoom = 1;
+    this.pinchLastMidX = 0;
+    this.pinchLastMidY = 0;
     this.enabled = true;
     // Kecepatan geser terakhir untuk efek lempar (inertia).
     this.velX = 0;
     this.velY = 0;
     this.lastTime = 0;
+    this._lastHoverMs = 0;
 
     this._onDown = this.onDown.bind(this);
     this._onMove = this.onMove.bind(this);
@@ -66,6 +69,9 @@ export class PointerInput {
   }
 
   localPoint(e) {
+    if (e.target === this.target && typeof e.offsetX === "number" && typeof e.offsetY === "number") {
+      return { x: e.offsetX, y: e.offsetY };
+    }
     const rect = this.target.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
@@ -91,6 +97,9 @@ export class PointerInput {
       const [a, b] = [...this.pointers.values()];
       this.pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
       this.pinchStartZoom = this.camera.zoom;
+      this.pinchLastMidX = (a.x + b.x) * 0.5;
+      this.pinchLastMidY = (a.y + b.y) * 0.5;
+      this.handlers.onHover?.(null);
     }
   }
 
@@ -99,7 +108,10 @@ export class PointerInput {
     const p = this.localPoint(e);
 
     if (!this.pointers.has(e.pointerId)) {
-      // Gerak tanpa menekan: perbarui sorotan ubin (mouse).
+      // Gerak kursor pasif: throttle ringan supaya mouse 240Hz tidak membebani CPU.
+      const now = e.timeStamp || (typeof performance !== "undefined" ? performance.now() : 0);
+      if (now - this._lastHoverMs < 28) return;
+      this._lastHoverMs = now;
       this.handlers.onHover?.(this.renderer.pickTile(this.camera, p.x, p.y));
       return;
     }
@@ -109,11 +121,17 @@ export class PointerInput {
     if (this.mode === "pinch" && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const midX = (a.x + b.x) * 0.5;
+      const midY = (a.y + b.y) * 0.5;
+      const dx = midX - this.pinchLastMidX;
+      const dy = midY - this.pinchLastMidY;
+      this.pinchLastMidX = midX;
+      this.pinchLastMidY = midY;
+      if (dx !== 0 || dy !== 0) this.camera.pan(dx, dy);
+
       const targetZoom = (this.pinchStartZoom * dist) / this.pinchStartDist;
-      this.camera.setZoom(targetZoom);
-      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      this.camera.zoomAt(mid.x, mid.y, 1);
-      this.handlers.onHover?.(this.renderer.pickTile(this.camera, mid.x, mid.y));
+      const factor = targetZoom / Math.max(0.001, this.camera.zoom);
+      this.camera.zoomAt(midX, midY, factor);
       return;
     }
 
@@ -125,14 +143,12 @@ export class PointerInput {
       this.lastX = p.x;
       this.lastY = p.y;
 
-      // Simpan kecepatan (px/detik) untuk lemparan saat jari dilepas.
-      const now = e.timeStamp || performance.now();
+      const now = e.timeStamp || (typeof performance !== "undefined" ? performance.now() : 0);
       const dt = Math.max(8, now - (this.lastTime || now - 16));
       this.velX = (dx / dt) * 1000;
       this.velY = (dy / dt) * 1000;
       this.lastTime = now;
-
-      this.handlers.onHover?.(this.renderer.pickTile(this.camera, p.x, p.y));
+      if (this.moved >= 8) this.handlers.onHover?.(null);
     }
   }
 
@@ -175,9 +191,11 @@ export class PointerInput {
     if (!this.enabled) return;
     e.preventDefault();
     const p = this.localPoint(e);
-    const factor = Math.pow(1.0018, -e.deltaY);
+    // Batasi lonjakan deltaY agar scroll cepat tidak lompat ekstrem
+    const dy = Math.max(-180, Math.min(180, e.deltaY));
+    const factor = Math.pow(1.0018, -dy);
     this.camera.zoomAt(p.x, p.y, factor);
-    this.handlers.onHover?.(this.renderer.pickTile(this.camera, p.x, p.y));
+    this.handlers.onHover?.(null);
   }
 
   /** Zoom tombol +/- dengan pusat layar. */

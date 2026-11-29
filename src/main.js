@@ -55,7 +55,7 @@ function createWorld(nextSeed = seed) {
     });
     renderer.attach(canvas);
   } else {
-    renderer.world = world;
+    renderer.setWorld(world);
   }
 
   if (!camera) {
@@ -86,7 +86,11 @@ function resize() {
   const h = window.innerHeight;
   viewport.width = w;
   viewport.height = h;
-  viewport.dpr = Math.min(window.devicePixelRatio || 1, config.render.maxPixelRatio || 2);
+  const isTouch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
+  const maxDpr = isTouch || w * h > 1_100_000
+    ? Math.min(config.render.maxPixelRatio || 2, 1.5)
+    : Math.min(config.render.maxPixelRatio || 2, 1.75);
+  viewport.dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   renderer.resize(w, h, viewport.dpr);
   camera.setViewport(w, h);
   camera.minZoom = Math.min(config.camera.minZoom, camera.fitZoom(renderer.tileW));
@@ -118,6 +122,7 @@ function frame(now) {
     hover: ui.hover,
     showGrid: ui.showGrid,
     nightOverlay: clock.nightOverlay(),
+    hours: clock.hours,
     time: now / 1000,
   });
 
