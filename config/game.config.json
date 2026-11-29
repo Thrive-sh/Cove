@@ -1,6 +1,6 @@
 {
-  "gridWidth": 48,
-  "gridHeight": 48,
+  "gridWidth": 96,
+  "gridHeight": 96,
   "tickRate": 10,
   "maxEntities": 260,
   "simSpeed": [1, 2, 4],

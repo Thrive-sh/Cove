@@ -15,8 +15,15 @@ import { tileToScreen } from "./iso.js";
 import { buildColorField, cornerColorHex, waterCornerHex } from "./terrain-paint.js";
 import { paintGroundDetail, paintCliffDetail, paintWaterDetail } from "./terrain-detail.js";
 
-const MAX_TILES = 2400; // batas RAM cache
-const RES = 2; // supersampling untuk layar retina
+const MAX_TILES = 3000; // batas jumlah entri (jaring pengaman kedua)
+// Anggaran memori cache (byte piksel kanvas). HP RAM 4GB tidak boleh memakai
+// ratusan MB hanya untuk cache medan, jadi eviction berbasis byte, bukan
+// hanya jumlah ubin.
+const BUDGET_BYTES = 72 * 1024 * 1024;
+// Supersampling mengikuti zoom: saat jauh, detail subpiksel tidak terlihat,
+// jadi RES 1 sudah cukup dan memori turun 4x.
+const RES_NEAR = 2;
+const RES_FAR = 1;
 // Subdivisi adaptif: makin dekat kamera, makin halus. Saat zoom jauh faset
 // tidak terlihat, jadi tidak perlu membayar mahal.
 const SUBDIV_NEAR = 12; // 12 pita x 3 kolom = 72 segitiga/ubin (zoom dekat)
@@ -34,16 +41,23 @@ export class TerrainCache {
     this.field = null;
     this.padTop = this.computePad();
     this.subdiv = SUBDIV_FAR;
+    this.res = RES_FAR;
+    this.bytes = 0; // total byte piksel yang sedang di-cache
   }
 
+  /**
+   * Padding atas cadangan. Nilai sebenarnya dihitung PER UBIN (lihat build),
+   * karena hanya butuh setinggi ubin itu sendiri, bukan setinggi gunung
+   * tertinggi di peta. Dulu memakai maxHeight seluruh peta sehingga tiap
+   * kanvas ubin setinggi ~544 px (272 KB) dan cache bisa mencapai ratusan MB.
+   */
   computePad() {
-    const maxH = this.world && typeof this.world.maxHeight === "function" ? this.world.maxHeight() : 120;
-    return Math.ceil(maxH - (this.world ? this.world.waterLevel : 0)) + 8;
+    return 24;
   }
 
   setWorld(world) {
     this.world = world;
-    this.cache.clear();
+    this.clear();
     this.version = -1;
     this.field = null;
     this.padTop = this.computePad();
@@ -51,7 +65,7 @@ export class TerrainCache {
 
   begin() {
     if (this.version !== this.world.version) {
-      this.cache.clear();
+      this.clear();
       this.field = buildColorField(this.world);
       this.version = this.world.version;
       this.padTop = this.computePad();
@@ -59,12 +73,16 @@ export class TerrainCache {
     this.frameId++;
   }
 
+  /** Buang entri terlama sampai jumlah & byte kembali di bawah anggaran. */
   end() {
-    if (this.cache.size <= MAX_TILES) return;
+    if (this.cache.size <= MAX_TILES && this.bytes <= BUDGET_BYTES) return;
     const items = [...this.cache.entries()];
     items.sort((a, b) => a[1].used - b[1].used);
-    const drop = this.cache.size - MAX_TILES;
-    for (let i = 0; i < drop; i++) this.cache.delete(items[i][0]);
+    for (const [key, entry] of items) {
+      if (this.cache.size <= MAX_TILES && this.bytes <= BUDGET_BYTES) break;
+      this.cache.delete(key);
+      this.bytes -= entry.bytes || 0;
+    }
   }
 
   /** Subdivisi sesuai zoom saat ini (dipakai sebagai bagian kunci cache). */
@@ -72,13 +90,24 @@ export class TerrainCache {
     return zoom >= 0.85 ? SUBDIV_NEAR : SUBDIV_FAR;
   }
 
+  resFor(zoom = 1) {
+    return zoom >= 1.0 ? RES_NEAR : RES_FAR;
+  }
+
   /** Beri tahu cache zoom kamera; cache dibuang bila tingkat detail berubah. */
   setZoom(zoom) {
     const n = this.subdivFor(zoom);
-    if (this.subdiv !== n) {
+    const res = this.resFor(zoom);
+    if (this.subdiv !== n || this.res !== res) {
       this.subdiv = n;
-      this.cache.clear();
+      this.res = res;
+      this.clear();
     }
+  }
+
+  clear() {
+    this.cache.clear();
+    this.bytes = 0;
   }
 
   get(x, y) {
@@ -87,6 +116,7 @@ export class TerrainCache {
     if (!entry) {
       entry = this.build(x, y);
       this.cache.set(key, entry);
+      this.bytes += entry.bytes || 0;
     }
     entry.used = this.frameId;
     return entry;
@@ -99,9 +129,37 @@ export class TerrainCache {
     const field = this.field || (this.field = buildColorField(world));
     const t = this.tileW;
     const th = this.tileH;
-    const padTop = this.padTop;
+    const RES = this.res || RES_FAR;
+
+    const h00 = world.cornerHeight(x, y) - world.waterLevel;
+    const h10 = world.cornerHeight(x + 1, y) - world.waterLevel;
+    const h01 = world.cornerHeight(x, y + 1) - world.waterLevel;
+    const h11 = world.cornerHeight(x + 1, y + 1) - world.waterLevel;
+    const avg = (h00 + h10 + h01 + h11) * 0.25;
+
+    // Padding hanya perlu menampung relief ubin ini sendiri:
+    //   atas  = tinggi tertinggi ubin (puncak yang menjulang ke atas)
+    //   bawah = seberapa dalam tebing bisa turun ke tetangga
+    // Ditambah sedikit ruang untuk tebal tebing + detail.
+    const maxLocal = Math.max(h00, h10, h01, h11, 0);
+    const nbMin = Math.min(
+      world.cornerHeight(x + 1, y) - world.waterLevel,
+      world.cornerHeight(x, y + 1) - world.waterLevel,
+      world.cornerHeight(x + 1, y + 1) - world.waterLevel,
+      world.cornerHeight(x + 2, y + 1) - world.waterLevel,
+      world.cornerHeight(x + 1, y + 2) - world.waterLevel,
+    );
+    // JANGAN dibatasi: kalau dipotong, ubin yang lebih tinggi dari batas akan
+    // kehilangan puncaknya dan menyisakan lubang putih (latar) di peta.
+    const padTop = Math.ceil(maxLocal + 6);
+    // Penggambar tebing memakai TINGGI TITIK SUDUT (h10/h01), bukan rata-rata
+    // ubin. Jadi padding bawah harus dari titik sudut tertinggi di sisi
+    // timur/selatan dikurangi tetangga terendah, bukan dari `avg`.
+    const cornerMax = Math.max(h00, h10, h01, h11, 0);
+    const padBottom = Math.ceil(Math.max(cornerMax - nbMin, 0) + 10);
+
     const w = t;
-    const h = padTop + th + padTop; // ruang atas (bukit) + bawah (tebing)
+    const h = padTop + th + padBottom;
 
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(w * RES);
@@ -113,12 +171,6 @@ export class TerrainCache {
     const cy = padTop;
     const hw = t / 2;
     const hh = th / 2;
-
-    const h00 = world.cornerHeight(x, y) - world.waterLevel;
-    const h10 = world.cornerHeight(x + 1, y) - world.waterLevel;
-    const h01 = world.cornerHeight(x, y + 1) - world.waterLevel;
-    const h11 = world.cornerHeight(x + 1, y + 1) - world.waterLevel;
-    const avg = (h00 + h10 + h01 + h11) * 0.25;
 
     // Titik tengah (untuk skala overlap) di sekitar pusat belah ketupat.
     const midU = cx;
@@ -132,8 +184,14 @@ export class TerrainCache {
     const nbEastSouth = world.cornerHeight(x + 1, y + 1) - world.waterLevel;
     const eastTop = { x: cx, y: cy + th - h11 };
     const eastMid = { x: cx + hw, y: cy + hh - h10 };
-    const eastDrop = h10 - -Math.min(nbEast, nbEastSouth);
-    if (drawCliff(g, eastTop, eastMid, h10, -Math.min(nbEast, nbEastSouth), "#7a6847")) {
+    const eastDrop = Math.max(0, h10 - Math.min(nbEast, nbEastSouth));
+    // Tebing hanya masuk akal di bibir air (danau/tepi peta). Di tengah
+    // daratan, beda tinggi antar ubin cukup digambar sebagai lereng miring;
+    // kalau dipaksa jadi tebing, lereng curam memunculkan ratusan "sisik"
+    // cokelat kecil di tengah bukit.
+    const eastClippedWater = lowSideIsWater(world, x, y, "east");
+    const southClippedWater = lowSideIsWater(world, x, y, "south");
+    if (eastClippedWater && drawCliff(g, eastTop, eastMid, h10, Math.min(nbEast, nbEastSouth), "#7a6847")) {
       paintCliffDetail(
         g,
         [
@@ -150,8 +208,8 @@ export class TerrainCache {
 
     const southTop = { x: cx - hw, y: cy + hh - h01 };
     const southMid = { x: cx, y: cy + th - h11 };
-    const southDrop = h01 - -Math.min(nbSouth, nbEastSouth);
-    if (drawCliff(g, southTop, southMid, h01, -Math.min(nbSouth, nbEastSouth), "#675537")) {
+    const southDrop = Math.max(0, h01 - Math.min(nbSouth, nbEastSouth));
+    if (southClippedWater && drawCliff(g, southTop, southMid, h01, Math.min(nbSouth, nbEastSouth), "#675537")) {
       paintCliffDetail(
         g,
         [
@@ -314,7 +372,8 @@ export class TerrainCache {
         h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v,
     });
 
-    return { canvas, ox: cx, oy: cy, w, h, used: this.frameId };
+    const bytes = canvas.width * canvas.height * 4;
+    return { canvas, ox: cx, oy: cy, w, h, used: this.frameId, bytes };
   }
 }
 
@@ -323,9 +382,25 @@ export class TerrainCache {
  * `edge` adalah titik sudut, `dropFrom` tinggi permukaan di situ, dan
  * `dropTo` tinggi tetangga (bisa negatif untuk dasar air).
  */
+/** Apakah tetangga di sisi itu berisi air (danau) atau di luar peta. */
+function lowSideIsWater(world, x, y, side) {
+  const probes = side === "east"
+    ? [[x + 1, y], [x + 2, y], [x + 1, y + 1], [x + 2, y + 1], [x + 1, y - 1], [x + 2, y - 1]]
+    : [[x, y + 1], [x, y + 2], [x + 1, y + 1], [x + 1, y + 2], [x - 1, y + 1], [x - 1, y + 2]];
+  for (const [px, py] of probes) {
+    if (px < 0 || py < 0 || px >= world.width || py >= world.height) return true; // tepi peta
+    const t = world.getTile(px, py);
+    if (t === "water" || t === "deepWater") return true;
+  }
+  return false;
+}
+
 function drawCliff(g, from, edge, dropFrom, dropTo, cliffColor) {
   const drop = dropFrom - dropTo;
-  if (drop <= 0.45) return false;
+  // Ambang harus cukup tinggi: lereng biasa punya beda 1-3 px antar titik
+  // sudut, dan kalau ambangnya 0.45 px, lereng curam memunculkan ratusan
+  // "tebing" mini yang terbaca sebagai sisik cokelat di tengah bukit.
+  if (drop <= 2.2) return false;
   g.beginPath();
   g.moveTo(from.x, from.y);
   g.lineTo(edge.x, edge.y);

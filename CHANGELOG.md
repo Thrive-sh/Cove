@@ -2,6 +2,31 @@
 
 Semua perubahan penting di catat di sini.
 
+## [0.4.2] - Peta 2x lebih luas (96 x 96)
+Permintaan: "luaskan mapnya sebesar 2x lipat".
+
+### Diubah
+- `config/game.config.json`: `gridWidth`/`gridHeight` 48 -> **96**. Peta kini
+  9216 ubin (4x luas area, 2x panjang tiap sisi).
+- Generator tetap stabil di ukuran baru: tepi kering (0 ubin air di tepi),
+  danau + `deepWater` ada, `maxStep` ~6-7 px, generate 120-300 ms.
+
+### Diperbaiki (ditemukan saat uji peta besar)
+- **Kebocoran memori cache medan.** `padTop` dulu memakai tinggi gunung
+  TERTINGGI seluruh peta, sehingga tiap kanvas ubin setinggi ~544 px (272 KB)
+  dan `MAX_TILES = 2400` berpotensi memakai **~637 MB RAM** - mustahil di HP
+  4 GB. Sekarang padding dihitung per ubin (hanya setinggi ubin itu sendiri):
+  rata-rata 15 KB/ubin saat zoom jauh, 60 KB saat dekat.
+- **Eviction berbasis byte** (`BUDGET_BYTES = 72 MB`), bukan hanya jumlah ubin.
+- **Resolusi mengikuti zoom**: supersampling 2x hanya saat dekat; zoom jauh
+  memakai 1x sehingga memori turun 4x.
+- **Lubang putih & "sisik cokelat" di lereng**: padding atas dibatasi 48 px
+  padahal ada ubin setinggi 50 px di atas air, sehingga puncaknya terpotong.
+  Batas itu dihapus.
+- Tebing hanya digambar di bibir air/tepi peta (`lowSideIsWater`), tidak lagi
+  di tengah daratan.
+- Sudut tebing tidak lagi dihitung dengan tanda salah (`-Math.min(...)`).
+
 ## [0.4.1] - Detail Permukaan: rumput, tebing, air, pohon
 Permintaan: "suasana rumput, pohon, bukit, air, tanah kurang detail". Versi ini
 menambah tekstur nyata pada semua permukaan, tanpa biaya per frame.

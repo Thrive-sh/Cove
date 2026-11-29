@@ -164,6 +164,14 @@ export function paintGroundDetail(g, o) {
 export function paintCliffDetail(g, poly, seedX, seedY, salt = 0) {
   const seed = hash2(seedX, seedY, 11 + salt);
   const [a, b, c, d] = poly;
+  // Tebing yang terlalu pendek/tipis tidak diberi detail: kalau dipaksa,
+  // lapisan sedimennya menonjol keluar dan terbaca sebagai sisik cokelat.
+  const edgeLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const height = Math.min(
+    Math.hypot(d[0] - a[0], d[1] - a[1]),
+    Math.hypot(c[0] - b[0], c[1] - b[1]),
+  );
+  if (edgeLen < 10 || height < 6) return;
 
   g.save();
   g.beginPath();

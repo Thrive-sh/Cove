@@ -23,8 +23,16 @@
   tetangga, sehingga tiap sudut dipakai bersama 4 ubin. Ini menghilangkan
   kebutuhan tessellation sangat rapat untuk menyamarkan faset, sekaligus
   membuat hasilnya lebih halus.
-- **Batas cache.** `MAX_TILES = 2400`; entri terlama dibuang saat melewati
-  batas, jadi RAM tidak tumbuh tanpa henti saat kamera digeser jauh.
+- **Batas cache berbasis byte.** `BUDGET_BYTES = 72 MB` (plus jaring pengaman
+  `MAX_TILES = 3000`); entri terlama dibuang sampai keduanya terpenuhi, jadi
+  RAM tidak tumbuh tanpa henti saat kamera digeser jauh.
+- **Padding per ubin.** Tiap kanvas ubin hanya setinggi relief ubin itu
+  sendiri, bukan setinggi gunung tertinggi di peta. Ini menurunkan kebutuhan
+  memori per ubin dari ~272 KB menjadi ~15 KB (zoom jauh) / ~60 KB (dekat).
+- **Resolusi mengikuti zoom.** Supersampling 2x hanya dipakai saat zoom dekat;
+  saat jauh cukup 1x, sehingga memori turun 4x.
+- **Peta 96 x 96 (9216 ubin)** tetap aman karena hanya ubin yang terlihat yang
+  dibangun; memori dikendalikan anggaran byte di atas.
 - **Warna titik sudut di-cache** per `world.version` (`buildColorField`), tidak
   dihitung ulang tiap frame.
 - **Culling.** Hanya ubin yang terlihat di layar yang dibangun/digambar.
