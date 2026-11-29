@@ -6,17 +6,17 @@ export const TREE_STYLES = {
   broadleaf: {
     trunk: "#5b4530",
     shadow: "rgba(28,44,20,0.22)",
-    leaves: ["#2f5227", "#3f6b2f", "#55833a", "#6f9c49"],
+    leaves: ["#35592b", "#457335", "#5a8a3f", "#74a04e"],
   },
   pine: {
     trunk: "#54402c",
     shadow: "rgba(24,40,18,0.22)",
-    leaves: ["#29471f", "#355a26", "#456f2e", "#5a8739"],
+    leaves: ["#2d4d22", "#3b622a", "#4c7a33", "#639340"],
   },
   bush: {
     trunk: "#4a3a26",
     shadow: "rgba(28,44,20,0.18)",
-    leaves: ["#3a5c2b", "#4c7333", "#63903f"],
+    leaves: ["#4c7333", "#5f8a3d", "#78a44c"],
   },
 };
 

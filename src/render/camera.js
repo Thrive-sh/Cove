@@ -43,13 +43,19 @@ export class Camera {
     this.tileH = tileH;
   }
 
-  /** Tengahkan kamera pada sebuah ubin. */
+  /**
+   * Tengahkan kamera pada sebuah ubin.
+   * Catatan: bila viewport belum di-set (lebar 0), clampToWorld akan memaksa
+   * kamera ke tengah dengan x=0. Karena itu clamp hanya dijalankan bila
+   * viewport sudah punya ukuran; kalau belum, posisi dibiarkan apa adanya
+   * dan akan di-clamp saat viewport di-set (resize/start).
+   */
   centerOnTile(tx, ty) {
     if (!this.tileW) return;
     const p = tileToScreen(tx, ty, this.tileW, this.tileH);
     this.x = p.x;
     this.y = p.y + this.tileH / 2;
-    this.clampToWorld(true);
+    if (this.viewport.width > 0 && this.viewport.height > 0) this.clampToWorld(true);
   }
 
   centerOnWorld(width, height) {
