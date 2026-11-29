@@ -5,11 +5,9 @@ Repositori ini berisi kerangka dan prototipe game god-sandbox ekosistem (inspira
 ## Tujuan
 
 - Membangun game simulasi ekosistem sandbox tempat pemain berperan sebagai "Tuhan" yang mencipta, mengatur, dan menghancurkan dunia.
-- Target perangkat utama: satu HP Android dengan RAM 4GB dan penyimpanan 128GB, tanpa modal (Rp0).
 - Fase 1: Web HTML5 + Canvas untuk validasi gameplay di browser HP.
 - Fase 2: Port ke Godot 4 (GDScript) untuk export APK Android native.
-- Unity ditunda karena editor terlalu berat untuk perangkat 4GB.
-- Google AI Studio digunakan hanya sebagai asisten coding dan ide, bukan sebagai game engine.
+- Google AI Studio digunakan sebagai asisten coding dan ide.
 
 ## Aturan
 
@@ -27,7 +25,6 @@ Repositori ini berisi kerangka dan prototipe game god-sandbox ekosistem (inspira
 - Emoji/Emoticon dilarang digunakan sebagai ikon atau sprite dalam game. Gunakan gambar ikon (PNG/SVG) atau ilustrasi vektor gratis, bukan emoji.
 - Jangan menggunakan React, Next.js, Angular, atau framework web lain sebagai engine game. Ini bukan aplikasi web biasa, ini game.
 - Jangan mengkloning WorldBox 1:1. Ambil inspirasi dari genre god-sandbox, lalu buat versi mini dengan cakupan yang sesuai kondisi solo developer dan perangkat rendah.
-- Jangan menggunakan Unity di Fase 1 dan Fase 2 karena editor terlalu berat untuk HP 4GB.
 - Jangan menambahkan dependensi berbayar atau yang memerlukan kartu kredit. Semua tool dan deploy harus gratis.
 - Jangan menyimpan kredensial, API key, atau rahasia dalam repositori ini.
 - Game wajib di bangun dalam bahasa Indonesia full. Semua teks dalam game, UI, panel, dan dokumen harus menggunakan bahasa Indonesia.
