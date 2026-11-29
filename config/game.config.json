@@ -1,18 +1,45 @@
 {
-  "gridWidth": 56,
-  "gridHeight": 36,
+  "gridWidth": 48,
+  "gridHeight": 48,
   "tickRate": 10,
   "maxEntities": 260,
   "simSpeed": [1, 2, 4],
   "defaultSpeed": 1,
   "tileSize": 20,
+  "seed": 20261129,
+  "startMoney": 25000,
+  "camera": {
+    "zoom": 1.35,
+    "minZoom": 0.45,
+    "maxZoom": 3.2,
+    "zoomStep": 1.18,
+    "panMargin": 6,
+    "inertia": 0.9
+  },
+  "iso": {
+    "tileWidth": 64,
+    "tileHeight": 32,
+    "edgeThickness": 12,
+    "elevationStep": 8,
+    "shadeStrength": 0.06
+  },
+  "time": {
+    "startHour": 6.5,
+    "minutesPerTick": 1,
+    "ticksPerSecond": 10
+  },
+  "render": {
+    "maxPixelRatio": 2,
+    "gridDefault": false,
+    "minimapDefault": true
+  },
   "colors": {
     "deepWater": "#1e3a8a",
-    "water": "#3b82f6",
-    "sand": "#eab308",
-    "grass": "#22c55e",
-    "forest": "#166534",
-    "mountain": "#64748b",
+    "water": "#3f8598",
+    "sand": "#c8b273",
+    "grass": "#7ea34a",
+    "forest": "#5d8838",
+    "mountain": "#8f9188",
     "fire": "#ef4444"
   }
 }

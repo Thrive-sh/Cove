@@ -1,9 +1,12 @@
 // src/core/config.js
 // Loader konfigurasi global & konstanta.
+//
+// JSON diimpor memakai "import attributes" (with { type: "json" }) supaya
+// berjalan konsisten di browser modern maupun Node.js (dipakai oleh test).
 
-import gameConfig from "../config/game.config.json";
-import balance from "../config/balance.json";
-import featureFlags from "../config/feature-flags.json";
+import gameConfig from "../../config/game.config.json" with { type: "json" };
+import balance from "../../config/balance.json" with { type: "json" };
+import featureFlags from "../../config/feature-flags.json" with { type: "json" };
 
 export const config = {
   ...gameConfig,

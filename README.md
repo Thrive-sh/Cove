@@ -61,7 +61,43 @@ Repositori ini berisi kerangka dan prototipe game god-sandbox ekosistem (inspira
 
 ## Status Saat Ini
 
-- Prototipe web awal sudah ada (commit awal).
-- Struktur modular versi ambisius sudah di-scaffold (semua folder dan file kerangka siap).
-- Beberapa modul masih berupa stub kosong yang siap diisi logika aslinya oleh agen AI berikutnya.
-- Pull Request #2 terbuka dari branch `arena/cee001c4-game-s` ke `main`, belum di-merge.
+Versi **0.3.0 — Padang Isometrik (kosong)**. Game sudah bisa dijalankan dan
+dilihat: bentang alam isometrik hijau bergelombang, danau, sungai, hutan,
+tebing, pesisir — tanpa bangunan, tanpa jalan, tanpa makhluk (sesuai cakupan
+versi kosong).
+
+Sudah jadi:
+- Renderer isometrik 2:1 (64x32) dengan tebing, busa pesisir, riak air, kisi opsional.
+- Kamera: seret pan, cubit/roda zoom, lemparan, batas dunia, tampilan seluruh peta.
+- Generator ber-seed: bukit landai, rimbunan hutan, danau, sungai berkelok, pasir pantai.
+- HUD: jam simulasi 24 jam, hari, dana, penduduk. Bilah alat, panel info ubin, panel bantuan.
+- Peta kecil (minimap) yang bisa diklik, toast notifikasi, tata letak responsif HP.
+- Tes unit `node tests/run.mjs` (13 tes) + CI GitHub Actions.
+
+Belum jadi (sengaja / fase berikutnya): jalan & bangunan, makhluk hidup,
+save/load, musim & cuaca. Lihat `docs/ROADMAP.md`.
+
+Tangkapan layar: `docs/preview-overview.jpg`, `docs/preview-coast.jpg`,
+`docs/preview-ui.jpg`.
+
+## Cara Menjalankan
+
+Game memakai ES Module + impor JSON, jadi **harus dibuka lewat server lokal**
+(dobel-klik `index.html` akan gagal karena batasan browser). Tanpa dependensi npm:
+
+```bash
+# pilih salah satu
+python3 -m http.server 8080
+npx serve .
+```
+
+Lalu buka `http://localhost:8080` di browser HP atau desktop.
+
+Kontrol:
+- Seret / satu jari: geser peta
+- Cubit dua jari / roda mouse: zoom
+- Ketuk / klik ubin: lihat jenis tanah & ketinggian
+- Tombol bawah: kisi, zoom, tengah, dunia baru, peta, bantuan
+- Keyboard: `G` kisi, `H` bantuan, `R` dunia baru, `+`/`-` zoom, `Spasi` jeda
+
+Tes: `node tests/run.mjs`
