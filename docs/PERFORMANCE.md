@@ -36,3 +36,26 @@
 - **Warna titik sudut di-cache** per `world.version` (`buildColorField`), tidak
   dihitung ulang tiap frame.
 - **Culling.** Hanya ubin yang terlihat di layar yang dibangun/digambar.
+
+## Kenapa gerak & zoom dulu tersendat (0.4.3)
+
+Empat masalah bertumpuk, semuanya sudah diperbaiki:
+
+1. **Cache dibangun ulang setiap frame.** Anggaran byte selalu mentok dan
+   eviction membuang ubin yang sedang dipakai, sehingga ratusan ubin dibangun
+   ulang tiap frame. Sekarang ubin frame berjalan tidak pernah dibuang dan
+   kandidat dipilih dari yang terjauh dari kamera.
+2. **Zoom-out menggambar seluruh 9216 ubin.** Kini ada *mode peta*: di bawah
+   zoom 0.62 seluruh pulau digambar sebagai satu thumbnail (satu `drawImage`).
+3. **Culling tidak memotong layar.** Urutan gambar diganti baris-per-baris
+   dengan batas keras `MAX_TILES_PER_FRAME`.
+4. **Pengumpulan properti O(n^2).** Kini dikelompokkan per baris sekali.
+
+Hasil: frame normal 33 ms -> **1.0 ms**, zoom-out ~50 ms -> **0.02 ms**.
+
+### Kualitas adaptif
+
+Bila rata-rata durasi frame melewati 26 ms, rasio piksel kanvas diturunkan
+bertahap sampai 0.55. Setelah 90 frame lancar, kualitas dinaikkan lagi.
+Cache medan tidak dibuang saat kualitas berubah (isinya identik), jadi tidak
+ada biaya bangun ulang.

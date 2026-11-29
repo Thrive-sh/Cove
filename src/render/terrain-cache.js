@@ -11,7 +11,7 @@
 // Warna titik dihitung dari heightmap + rata-rata tipe tanah di sekitarnya,
 // sehingga rumput -> pasir -> air menyatu tanpa batas kotak.
 
-import { tileToScreen } from "./iso.js";
+import { tileToScreen, tileNoise } from "./iso.js";
 import { buildColorField, cornerColorHex, waterCornerHex } from "./terrain-paint.js";
 import { paintGroundDetail, paintCliffDetail, paintWaterDetail } from "./terrain-detail.js";
 
@@ -19,7 +19,7 @@ const MAX_TILES = 3000; // batas jumlah entri (jaring pengaman kedua)
 // Anggaran memori cache (byte piksel kanvas). HP RAM 4GB tidak boleh memakai
 // ratusan MB hanya untuk cache medan, jadi eviction berbasis byte, bukan
 // hanya jumlah ubin.
-const BUDGET_BYTES = 72 * 1024 * 1024;
+const BUDGET_BYTES = 176 * 1024 * 1024;
 // Supersampling mengikuti zoom: saat jauh, detail subpiksel tidak terlihat,
 // jadi RES 1 sudah cukup dan memori turun 4x.
 const RES_NEAR = 2;
@@ -43,6 +43,8 @@ export class TerrainCache {
     this.subdiv = SUBDIV_FAR;
     this.res = RES_FAR;
     this.bytes = 0; // total byte piksel yang sedang di-cache
+    this.padTopMax = 24;
+    this.padBottomMax = 40;
   }
 
   /**
@@ -73,11 +75,33 @@ export class TerrainCache {
     this.frameId++;
   }
 
-  /** Buang entri terlama sampai jumlah & byte kembali di bawah anggaran. */
-  end() {
+  /**
+   * Buang entri sampai jumlah & byte kembali di bawah anggaran.
+   *
+   * Aturan penting: JANGAN membuang ubin yang dipakai pada frame ini.
+   * Dulu eviction berbasis "paling lama dipakai" + anggaran byte yang
+   * selalu mentok membuat ubin layar terbuang lalu dibangun ulang tiap
+   * frame -> game tersendat parah. Sekarang:
+   *   1. ubin yang dipakai frame ini tidak pernah dibuang;
+   *   2. kandidat dibuang dari yang paling jauh dari kamera lebih dulu,
+   *      sehingga yang tersisa adalah area layar.
+   */
+  end(cameraX = null, cameraY = null) {
     if (this.cache.size <= MAX_TILES && this.bytes <= BUDGET_BYTES) return;
     const items = [...this.cache.entries()];
-    items.sort((a, b) => a[1].used - b[1].used);
+    items.sort((a, b) => {
+      const ea = a[1];
+      const eb = b[1];
+      const freshA = ea.used === this.frameId ? 1 : 0;
+      const freshB = eb.used === this.frameId ? 1 : 0;
+      if (freshA !== freshB) return freshA - freshB; // yang tidak dipakai dibuang dulu
+      if (cameraX != null && cameraY != null) {
+        const da = Math.abs(ea.tx - cameraX) + Math.abs(ea.ty - cameraY);
+        const db = Math.abs(eb.tx - cameraX) + Math.abs(eb.ty - cameraY);
+        return db - da; // terjauh dibuang dulu
+      }
+      return ea.used - eb.used;
+    });
     for (const [key, entry] of items) {
       if (this.cache.size <= MAX_TILES && this.bytes <= BUDGET_BYTES) break;
       this.cache.delete(key);
@@ -108,6 +132,113 @@ export class TerrainCache {
   clear() {
     this.cache.clear();
     this.bytes = 0;
+    this._map = null;
+  }
+
+  /**
+   * Thumbnail seluruh peta (dipakai saat zoom-out penuh).
+   *
+   * Kenapa perlu: pada zoom jauh, luas pandang menutupi seluruh 96x96 ubin.
+   * Menggambar 9216 kanvas ubin per frame adalah penyebab utama game berat.
+   * Dengan thumbnail, seluruh peta menjadi SATU drawImage, dan dibangun
+   * sekali per versi dunia.
+   *
+   * Yang disimpan bukan cuma kanvas, tapi juga transformasi supaya renderer
+   * bisa menaruhnya tepat di atas posisi ubin yang sama:
+   *   seperti tileToScreen  ->  x = (i - j) * TW/2, y = (i + j) * TH/2 - tinggi
+   * Kita menggambar thumbnail dengan rumus yang sama, hanya TW/TH diperkecil.
+   */
+  mapImage() {
+    if (this._map) return this._map;
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+    const world = this.world;
+    const w = world.width;
+    const h = world.height;
+
+    // Ukuran ubin thumbnail: 2x lebih besar dari ukuran tampilan tipikal agar
+    // tetap tajam saat diperbesar sedikit. Dinding tebing dibuat 1 px lebih
+    // rendah supaya tidak ada celah putih di antara ubin pada lereng.
+    const TW = 32;  // lebar penuh ubin di thumbnail
+    const TH = 16;  // tinggi penuh ubin di thumbnail
+    const maxTop = Math.max(0, world.maxHeight() - world.waterLevel);
+    // Skala tinggi: agar relief tidak mendominasi thumbnail.
+    const hScale = Math.min(1, (TH * 1.6) / Math.max(1, maxTop));
+
+    const padTop = 2;
+    const canvasW = Math.ceil(((w + h) * TW) / 2) + TW;
+    const canvasH = Math.ceil(((w + h) * TH) / 2) + padTop + TH * 2 + 2;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    const g = canvas.getContext("2d");
+
+    // Origin thumbnail = posisi ubin (0,0), sejajar dengan tileToScreen(0,0).
+    const offX = (h * TW) / 2;
+    const offY = padTop;
+
+    // Gambar per TITIK SUDUT (bukan per ubin) dengan gradasi: warna dihitung
+    // di tiap sudut lalu diinterpolasi, sehingga tidak terlihat sebagai
+    // kumpulan belah ketupat.
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const type = world.getTile(x, y);
+        if (!type) continue;
+
+        // Empat tinggi sudut (relatif air) + skala.
+        const h00 = world.cornerHeight(x, y) - world.waterLevel;
+        const h10 = world.cornerHeight(x + 1, y) - world.waterLevel;
+        const h01 = world.cornerHeight(x, y + 1) - world.waterLevel;
+        const h11 = world.cornerHeight(x + 1, y + 1) - world.waterLevel;
+
+        // Posisi 4 sudut belah ketupat di thumbnail.
+        const cX = offX + (x - y) * (TW / 2);
+        const cY = offY + (x + y) * (TH / 2);
+        const top = [cX, cY - h00 * hScale];
+        const right = [cX + TW / 2, cY + TH / 2 - h10 * hScale];
+        const bottom = [cX, cY + TH - h11 * hScale];
+        const left = [cX - TW / 2, cY + TH / 2 - h01 * hScale];
+
+        const light = slopeLightAt(world, x, y);
+        const col = shadeFor(type, x, y, light);
+        // Gradasi diagonal: sudut atas lebih terang, bawah lebih gelap.
+        const g2 = g.createLinearGradient(cX, cY - 6, cX, cY + TH + 6);
+        g2.addColorStop(0, lighten(col, 1.06));
+        g2.addColorStop(0.5, col);
+        g2.addColorStop(1, lighten(col, 0.9));
+
+        g.fillStyle = g2;
+        g.strokeStyle = col;
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(top[0], top[1] - 0.5);
+        g.lineTo(right[0] + 0.5, right[1]);
+        g.lineTo(bottom[0], bottom[1] + 0.5);
+        g.lineTo(left[0] - 0.5, left[1]);
+        g.closePath();
+        g.fill();
+
+        // Dinding pengisi: menutup celah vertikal ke ubin di depan yang lebih
+        // rendah (kalau tidak, muncul titik-titik putih di lereng).
+        const lowY = Math.max(right[1], bottom[1], left[1]);
+        if (lowY > cY + TH / 2) {
+          g.fillStyle = lighten(col, 0.82);
+          g.fillRect(cX - TW / 2, cY + TH / 2, TW, lowY - (cY + TH / 2) + 1);
+        }
+      }
+    }
+
+    // Simpan pemetaan: thumbnail -> koordinat dunia, dalam satuan "tile space".
+    this._map = {
+      canvas,
+      // 1 px thumbnail setara dengan (this.tileW / TW) px dunia.
+      scale: this.tileW / TW,
+      // Posisi ubin (0,0) di dalam kanvas thumbnail.
+      offX,
+      offY,
+      hScale,
+    };
+    return this._map;
   }
 
   get(x, y) {
@@ -160,6 +291,12 @@ export class TerrainCache {
 
     const w = t;
     const h = padTop + th + padBottom;
+
+    // Kanvas digambar pada ukuran TILE UTUH (bukan piksel layar), sehingga
+    // saat digambar 1:1 hasilnya tajam dan bebas celah antar ubin. Dulu
+    // kanvas diperbesar OVERLAP 1.06 lalu diperkecil lagi -> gambar jadi
+    // buram dan biaya rasterisasi naik.
+    this.overlapXf = 1;
 
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(w * RES);
@@ -372,8 +509,13 @@ export class TerrainCache {
         h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v,
     });
 
+    // Catat padding terbesar yang pernah dipakai: renderer memakainya untuk
+    // culling vertikal (perkiraan aman, sedikit berlebih tidak masalah).
+    if (padTop > (this.padTopMax || 0)) this.padTopMax = padTop;
+    if (padBottom > (this.padBottomMax || 0)) this.padBottomMax = padBottom;
+
     const bytes = canvas.width * canvas.height * 4;
-    return { canvas, ox: cx, oy: cy, w, h, used: this.frameId, bytes };
+    return { canvas, ox: cx, oy: cy, w, h, used: this.frameId, bytes, tx: x, ty: y };
   }
 }
 
@@ -434,6 +576,51 @@ function slopeLight(dhdu, dhdv) {
   const clamped = Math.max(0, Math.min(1, dot));
   // 0.62 (lereng jauh dari matahari) .. 1.13 (lereng menghadap matahari).
   return 0.62 + clamped * 0.51;
+}
+
+/** Warna dasar ubin untuk thumbnail (murah & stabil) + pencahayaan lereng. */
+function shadeFor(type, x, y, light = 1) {
+  const n = tileNoise(x, y, 61);
+  let base;
+  switch (type) {
+    case "deepWater": base = [26, 62, 86]; break;
+    case "water": base = [43, 105, 128]; break;
+    case "sand": base = n > 0.5 ? [199, 181, 125] : [192, 173, 115]; break;
+    case "forest": base = n > 0.5 ? [76, 117, 48] : [69, 107, 43]; break;
+    case "mountain": base = n > 0.5 ? [140, 142, 132] : [131, 133, 123]; break;
+    default: base = n > 0.5 ? [121, 160, 71] : [113, 152, 63];
+  }
+  const r = Math.min(255, Math.round(base[0] * light));
+  const g = Math.min(255, Math.round(base[1] * light));
+  const b = Math.min(255, Math.round(base[2] * light));
+  return `rgb(${r},${g},${b})`;
+}
+
+/** Warna rgb(...) diperterang/digelapkan dengan faktor k. */
+function lighten(rgbStr, k) {
+  const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(rgbStr);
+  if (!m) return rgbStr;
+  const r = Math.min(255, Math.round(+m[1] * k));
+  const g = Math.min(255, Math.round(+m[2] * k));
+  const b = Math.min(255, Math.round(+m[3] * k));
+  return `rgb(${r},${g},${b})`;
+}
+
+/** Faktor cahaya lereng dari beda tinggi titik sudut (sama arah dengan 3D). */
+function slopeLightAt(world, x, y) {
+  const wl = world.waterLevel;
+  const hl = world.cornerHeight(Math.max(0, x - 1), y) - wl;
+  const hr = world.cornerHeight(Math.min(world.width, x + 2), y) - wl;
+  const hu = world.cornerHeight(x, Math.max(0, y - 1)) - wl;
+  const hd = world.cornerHeight(x, Math.min(world.height, y + 2)) - wl;
+  const du = (hr - hl) * 0.5;
+  const dv = (hd - hu) * 0.5;
+  const k = 0.30;
+  const nx = -du * k;
+  const ny = -dv * k;
+  const len = Math.hypot(nx, ny, 1) || 1;
+  const dot = (nx * -0.55 + ny * -0.55 + 0.62) / (len * Math.hypot(0.55, 0.55, 0.62));
+  return 0.66 + Math.max(0, Math.min(1, dot)) * 0.48;
 }
 
 function avgRgb(...list) {

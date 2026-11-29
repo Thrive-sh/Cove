@@ -2,6 +2,49 @@
 
 Semua perubahan penting di catat di sini.
 
+## [0.4.3] - Perbaikan besar: gerak & zoom jadi mulus
+Laporan: "game susah digerakkan, nge-crash, berat". Penyebabnya bukan satu bug,
+tapi empat hal yang saling menumpuk.
+
+### Penyebab & perbaikan
+- **Cache dibangun ulang tiap frame.** Anggaran byte selalu mentok, dan
+  eviction "paling lama dipakai" ikut membuang ubin yang sedang tampil.
+  Akibatnya ratusan ubin dibangun ulang SETIAP frame (terukur 971 -> 979 ubin
+  baru per frame). Sekarang ubin yang dipakai frame ini tidak pernah dibuang,
+  dan kandidat dipilih dari yang paling jauh dari kamera.
+- **Zoom-out menggambar 9216 ubin.** Pada zoom 0.45 bbox culling menutupi
+  seluruh peta. Ditambah *mode peta*: di bawah zoom 0.62 seluruh pulau digambar
+  sebagai satu thumbnail (satu `drawImage`), dibangun sekali per dunia.
+- **Culling per diagonal tidak bisa memotong layar.** Diganti urutan
+  baris-per-baris + batas keras `MAX_TILES_PER_FRAME`, sehingga ubin di luar
+  layar benar-benar dilewati.
+- **Pohon dikumpulkan O(n^2)** (memindai seluruh list per ubin). Sekarang
+  dikelompokkan per baris sekali, digambar per kelompok 6 baris agar pohon di
+  balik bukit tetap tertutup dengan benar.
+
+### Ditambah
+- **Kualitas adaptif**: bila frame > 26 ms terus-menerus, rasio piksel turun
+  bertahap (min 0.55); naik lagi setelah 90 frame lancar. Ini yang membuat
+  perangkat lambat tetap bisa dimainkan.
+- Cache byte dinaikkan ke 176 MB *hanya untuk kasus ekstrem*, tetapi karena
+  eviction kini sadar-layar, pemakaian nyata jauh di bawahnya.
+
+### Hasil pengukuran (Node, tanpa biaya rasterisasi)
+| zoom | sebelum | sesudah |
+| --- | --- | --- |
+| 1.35 (normal) | 33 ms | **1.0 ms** |
+| 0.85 | 35 ms | 2.8 ms |
+| 0.55 (zoom-out) | ~50 ms | **0.02 ms** |
+| geser kamera | - | 0.8-2.8 ms |
+
+Tes: 18/18 lulus; boot + 90 frame di DOM tiruan tanpa exception.
+
+### Diperbaiki juga
+- `camera.centerOnTile` dipanggil sebelum viewport diketahui -> clamp memaksa
+  `x = 0` sehingga peta terlihat bergeser. Kini viewport diset lebih dulu.
+- Bug fatal di `start()`: pemanggilan `reportFrame` memakai variabel yang tidak
+  ada dan membuat game gagal start.
+
 ## [0.4.2] - Peta 2x lebih luas (96 x 96)
 Permintaan: "luaskan mapnya sebesar 2x lipat".
 

@@ -67,6 +67,9 @@ function createWorld(nextSeed = seed) {
       inertia: config.camera.inertia,
     });
   }
+  // Viewport harus sudah diketahui sebelum menengahkan kamera, kalau tidak
+  // clampToWorld akan memaksa kamera ke x=0 (peta terlihat bergeser).
+  camera.setViewport(viewport.width || window.innerWidth, viewport.height || window.innerHeight);
   camera.setWorldBounds(world.width, world.height, iso.tileWidth, iso.tileHeight);
   camera.minZoom = Math.min(config.camera.minZoom, camera.fitZoom(iso.tileWidth));
   camera.centerOnWorld(world.width, world.height);
@@ -95,6 +98,7 @@ function resize() {
 
 function frame(now) {
   if (!running) return;
+  const frameStart = now;
   const dt = Math.min(0.1, (now - (lastFrame || now)) / 1000);
   lastFrame = now;
 
@@ -125,6 +129,9 @@ function frame(now) {
     population: 0,
     hover: ui.hover,
   });
+
+  // Umpan balik performa untuk kualitas adaptif.
+  renderer.reportFrame(performance.now() - frameStart);
 
   requestAnimationFrame(frame);
 }

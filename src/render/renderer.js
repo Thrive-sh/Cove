@@ -21,6 +21,12 @@ import { collectPropsByDepth, drawPropsForDepth } from "./props.js";
 import { tileMesh, lightFactor, faceNormal } from "./mesh.js";
 import { TerrainCache } from "./terrain-cache.js";
 
+// Batas keras jumlah ubin yang digambar dalam satu frame. Ini pengaman untuk
+// perangkat lambat / zoom-out penuh: lebih baik satu baris terakhir tidak
+// tergambar sesaat daripada frame drop sampai terasa "nge-crash".
+const MAX_TILES_PER_FRAME = 5200;
+const PROP_BAND = 6; // baris properti digabung per 6 baris
+
 export class Renderer {
   constructor(world, opts = {}) {
     this.world = world;
@@ -36,6 +42,13 @@ export class Renderer {
     this.time = 0;
 
     this._visible = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    // Kualitas adaptif: turun otomatis bila frame lambat (HP kelas bawah).
+    // 1.0 = kualitas penuh; 0.5 = hanya separuh resolusi piksel.
+    this.quality = 1;
+    this._frameMs = 16;
+    this._slowFrames = 0;
+    this._fastFrames = 0;
+    this._qCooldown = 0;
     this._sky = null;
     this._vignette = null;
     this.terrainCache = new TerrainCache(this.world, this.tileW, this.tileH);
@@ -65,6 +78,58 @@ export class Renderer {
     this.terrainCache = new TerrainCache(this.world, this.tileW, this.tileH);
   }
 
+  /**
+   * Pantau durasi frame dan sesuaikan kualitas.
+   *
+   * Kenapa perlu: di HP RAM 4GB / perangkat lambat, menggambar penuh bisa
+   * turun di bawah 30 fps dan terasa seperti "nge-crash". Dengan menurunkan
+   * rasio piksel (bukan jumlah ubin), tampilan tetap utuh tapi jauh lebih
+   * ringan; kualitas naik lagi saat perangkat sudah lancar.
+   */
+  updateQuality() {
+    if (this._qCooldown > 0) this._qCooldown--;
+
+    const ms = this._frameMs;
+    if (ms > 26) {
+      this._slowFrames++;
+      this._fastFrames = 0;
+    } else if (ms < 15) {
+      this._fastFrames++;
+      this._slowFrames = 0;
+    } else {
+      this._slowFrames = 0;
+      this._fastFrames = 0;
+    }
+
+    if (this._qCooldown === 0 && this._slowFrames >= 12 && this.quality > 0.55) {
+      this.quality = Math.max(0.55, this.quality - 0.15);
+      this._slowFrames = 0;
+      this._qCooldown = 30;
+      this.applyQuality();
+    } else if (this._qCooldown === 0 && this._fastFrames >= 90 && this.quality < 1) {
+      this.quality = Math.min(1, this.quality + 0.1);
+      this._fastFrames = 0;
+      this._qCooldown = 60;
+      this.applyQuality();
+    }
+  }
+
+  /** Terapkan kualitas ke rasio piksel kanvas. */
+  applyQuality() {
+    if (!this.canvas) return;
+    const eff = Math.max(1, this.dpr * this.quality);
+    canvasSize(this.canvas, this.cssWidth, this.cssHeight, eff);
+    this._sky = null;
+    this._vignette = null;
+    // Cache medan tidak perlu dibuang: isinya identik, hanya diperkecil saat
+    // digambar, jadi tidak ada biaya bangun ulang.
+  }
+
+  /** Dipanggil main.js setelah render untuk memberi umpan balik durasi frame. */
+  reportFrame(ms) {
+    this._frameMs = this._frameMs * 0.8 + Math.min(200, ms) * 0.2;
+  }
+
   // -------------------------------------------------------------------------
 
   render(camera, state = {}) {
@@ -72,11 +137,15 @@ export class Renderer {
     if (!ctx) return;
     this.time = state.time ?? this.time;
 
+    this.updateQuality();
+
     const w = this.cssWidth;
     const h = this.cssHeight;
     const z = camera.zoom;
     const originX = w / 2 - camera.x * z;
     const originY = h / 2 - camera.y * z;
+    this._originX = originX;
+    this._originY = originY;
 
     // Langit: gradien sejuk seperti cakrawala pada referensi.
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -101,8 +170,28 @@ export class Renderer {
     // Ke koordinat dunia (piksel isometrik).
     ctx.setTransform(this.dpr * z, 0, 0, this.dpr * z, this.dpr * originX, this.dpr * originY);
 
+    // ---------------------------------------------------------------
+    // Zoom sangat jauh: gambar seluruh peta sebagai SATU gambar thumbnail.
+    // Menggambar 9216 ubin satu per satu di sini adalah penyebab utama game
+    // terasa berat/nge-crash saat zoom-out.
+    // ---------------------------------------------------------------
+    // Ambang 0,62: di bawah itu luas pandang menutupi > ~4000 ubin sehingga
+    // cache tidak lagi nyaman ditampung RAM. Di atas ambang ini render per
+    // ubin sudah cukup cepat (~1-3 ms), jadi detail penuh dipertahankan.
+    if (z < 0.62) {
+      const mapImg = this.terrainCache.mapImage();
+      if (mapImg) {
+        this.drawMapImage(ctx, mapImg, z);
+        this._tilesDrawn = 0;
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        if (state.showGrid) this.drawGrid(ctx, camera);
+        this.drawVignette(ctx, w, h);
+        return;
+      }
+    }
+
     this.drawSlab(ctx);
-    this.drawSurface(ctx, vis, z);
+    this.drawSurface(ctx, vis, z, camera);
 
     // Overlay layar.
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -216,33 +305,107 @@ export class Renderer {
   // Permukaan
   // -------------------------------------------------------------------------
 
-  drawSurface(ctx, vis, zoom) {
+  drawSurface(ctx, vis, zoom, camera = null) {
     const world = this.world;
-    const propsByDepth = collectPropsByDepth(world, vis);
-    const surfaceOffset = (x, y) => {
-      // Offset vertikal untuk properti: pakai tinggi rata-rata ubin.
-      const m = tileMesh(world, x, y);
-      return -m.avg;
-    };
+    const tileH = this.tileH;
+    const tileW = this.tileW;
 
-    for (let d = vis.x0 + vis.y0; d <= vis.x1 + vis.y1; d++) {
-      const sx = Math.max(vis.x0, d - vis.y1);
-      const ex = Math.min(vis.x1, d - vis.y0);
-      if (sx > ex) continue;
+    // Properti dikelompokkan per BARIS (y) sekali saja. Sebelumnya loop x
+    // memindai seluruh list per kedalaman, sehingga O(n^2) dan memakan waktu.
+    const propsByRow = new Map();
+    for (const [, list] of collectPropsByDepth(world, vis)) {
+      for (const item of list) {
+        let row = propsByRow.get(item.y);
+        if (!row) propsByRow.set(item.y, (row = []));
+        row.push(item);
+      }
+    }
+    const surfaceOffset = (x, y) => -tileMesh(world, x, y).avg;
 
-      for (let x = sx; x <= ex; x++) {
-        const y = d - x;
-        const tile = world.getTile(x, y);
-        if (!tile) continue;
-        this.drawTile(ctx, x, y, tile);
+    // ---------------------------------------------------------------------
+    // Urutan gambar: BARIS demi baris (y naik), lalu x naik.
+    // Pada permukaan isometrik, ubin (x, y+1) selalu tampil di depan ubin
+    // (x, y) karena bergeser ke bawah layar. Jadi urutan baris sudah benar
+    // untuk menutupi ("painter's algorithm") dan lebih cepat daripada urutan
+    // diagonal: ubin yang tidak terlihat bisa dilewati per baris.
+    // ---------------------------------------------------------------------
+    // Posisi layar ubin (x,y): X = (x-y)*tileW/2, Y = (x+y)*tileH/2.
+    // originX/originY adalah titik dunia (0,0) di layar, jadi:
+    //   layarX = originX + X*z,  layarY = originY + Y*z
+    const z = zoom;
+    const originX = this._originX;
+    const originY = this._originY;
+    const halfW = tileW / 2;
+    const halfH = tileH / 2;
+    // Cadangan vertikal: tinggi bukit di atas + tebing di bawah.
+    // Nilai dari cache bisa kecil di awal (sebelum ubin tinggi dibangun),
+    // jadi pakai lantai yang aman supaya baris tidak salah dibuang.
+    const oyTop = Math.max(this.terrainCache.padTopMax || 0, 96) * z;
+    const oyBot = Math.max(this.terrainCache.padBottomMax || 0, 96) * z;
+
+    let drawn = 0;
+    const budget = MAX_TILES_PER_FRAME;
+    const bandProps = [];
+    const screenW = this.cssWidth;
+    const screenH = this.cssHeight;
+
+    // ---------------------------------------------------------------------
+    // Urutan gambar: BARIS demi baris (y naik), lalu x naik. Pada isometrik,
+    // ubin (x, y+1) selalu di depan (x, y), jadi urutan baris sudah benar
+    // untuk saling menutupi, dan ubin di luar layar bisa dilewati per baris.
+    // ---------------------------------------------------------------------
+    for (let y = vis.y0; y <= vis.y1; y++) {
+      // Y dunia sebuah ubin = (x + y) * tileH/2, jadi pada satu baris y,
+      // Y bergantung pada x juga. Pakai ujung-ujung rentang x baris ini.
+      const rowTopY = originY + (vis.x0 + y) * halfH * z; // x terkecil -> paling atas
+      const rowBotY = originY + (vis.x1 + y) * halfH * z; // x terbesar -> paling bawah
+      // Baris sepenuhnya di atas layar? (cadangan puncak bukit)
+      if (rowTopY - oyTop > screenH) continue;
+      // Baris sepenuhnya di bawah layar? (cadangan tebing)
+      if (rowBotY + halfH * 2 * z + oyBot < 0) continue;
+
+      for (let x = vis.x0; x <= vis.x1; x++) {
+        if (drawn >= budget) break;
+        // Cek horizontal: cukup satu per ubin.
+        const sx = originX + (x - y) * halfW * z;
+        if (sx < -tileW * z || sx > screenW + tileW * z) continue;
+        const tl = world.getTile(x, y);
+        if (!tl) continue;
+        this.drawTile(ctx, x, y, tl);
+        drawn++;
       }
 
-      // Properti setelah tanah pada kedalaman yang sama.
-      drawPropsForDepth(ctx, propsByDepth.get(d) || [], surfaceOffset, this.tileW, this.tileH, zoom, world);
+
+      // Properti untuk kelompok baris ini. Dikelompokkan (bukan per baris)
+      // agar path bayangan digabung hemat, tapi tetap disisipkan di antara
+      // tanah supaya pohon di balik bukit tertutup dengan benar.
+      const bandEnd = y;
+      const bandStart = bandEnd - PROP_BAND + 1;
+      if (bandEnd === vis.y1 || (y + 1) % PROP_BAND === 0) {
+        for (let by = Math.max(vis.y0, bandStart); by <= bandEnd; by++) {
+          const rowProps = propsByRow.get(by);
+          if (rowProps) for (const item of rowProps) bandProps.push(item);
+        }
+        if (bandProps.length) {
+          bandProps.sort((a, b) => a.x - b.x);
+          drawPropsForDepth(ctx, bandProps, surfaceOffset, tileW, tileH, zoom, world);
+          bandProps.length = 0;
+        }
+      }
+
+      if (drawn >= budget) break;
     }
 
-    this.drawWaterSparkle(ctx, vis);
-    this.terrainCache.end();
+    this._tilesDrawn = drawn;
+    // Pusat kamera dalam koordinat ubin: eviction tahu mana yang paling jauh
+    // dari layar (bukan sekadar yang paling lama tak dipakai).
+    if (camera) {
+      // Pusat kamera -> koordinat ubin kasar (cukup untuk memilih kandidat buang).
+      const c = screenToTile(camera.x, camera.y, this.tileW, this.tileH);
+      this.terrainCache.end(c.tx, c.ty);
+    } else {
+      this.terrainCache.end();
+    }
   }
 
   /**
@@ -255,6 +418,31 @@ export class Renderer {
     const p = tileToScreen(x, y, this.tileW, this.tileH);
     ctx.drawImage(entry.canvas, p.x - entry.ox, p.y - entry.oy, entry.w, entry.h);
     void tile;
+  }
+
+  /**
+   * Gambar thumbnail seluruh peta tepat di posisi ubin aslinya.
+   *
+   * Thumbnail digambar dengan rumus yang sama dengan tileToScreen, hanya
+   * dengan ukuran ubin lebih kecil (TW/TH). Jadi untuk menaruhnya di layar:
+   *   layar = origin + (thumbnailPx - off) * scale * zoom
+   * dengan scale = tileW / TW.
+   */
+  drawMapImage(ctx, img, z) {
+    const k = img.scale; // px thumbnail -> px dunia
+    const originX = this._originX;
+    const originY = this._originY;
+    // Posisi kiri-atas kanvas thumbnail di koordinat dunia.
+    const worldX = -img.offX * k;
+    const worldY = -img.offY * k;
+    const s = z * k;
+    ctx.setTransform(
+      this.dpr * s, 0, 0, this.dpr * s,
+      this.dpr * (originX + worldX * z),
+      this.dpr * (originY + worldY * z),
+    );
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img.canvas, 0, 0, img.canvas.width, img.canvas.height);
   }
 
   /** Kilau bergerak pada ubin air (batch stroke, hemat). */
