@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated EcoBox player profile stored privately by user UID.",
+      "description": "Authenticated Cove player profile stored privately by user UID.",
       "type": "object",
       "properties": {
         "uid": {
@@ -40,7 +40,7 @@
     },
     "WorldSave": {
       "title": "WorldSave",
-      "description": "Saved EcoBox isometric world state belonging to a single user.",
+      "description": "Saved Cove isometric world state belonging to a single user.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -93,7 +93,7 @@
       "schema": {
         "$ref": "#/entities/WorldSave"
       },
-      "description": "User-owned EcoBox world save metadata documents."
+      "description": "User-owned Cove world save metadata documents."
     }
   }
 }

@@ -5,6 +5,9 @@ export const SaveSlots = {
   count: 3,
 
   save(slot, data) {
+// Catatan: prefix "ecobox_save_" adalah kunci penyimpanan (localStorage).
+// JANGAN diganti walau nama game sudah menjadi Cove, supaya save
+// pemain lama tidak hilang.
     storage.save(`ecobox_save_${slot}`, data);
   },
 

@@ -1,4 +1,4 @@
-# Desain Game EcoBox
+# Desain Game Cove
 
 ## Pilar desain
 - **God-sandbox**: pemain adalah Tuhan yang mencipta & menghancurkan dunia

@@ -1,5 +1,5 @@
 // src/lib/firebase.js
-// Inisialisasi Firebase Auth & Firestore untuk EcoBox.
+// Inisialisasi Firebase Auth & Firestore untuk Cove.
 
 import { initializeApp } from "firebase/app";
 import {
@@ -111,7 +111,7 @@ export async function upsertUserProfile(user = auth.currentUser) {
 
   const path = `users/${user.uid}`;
   const ref = doc(db, "users", user.uid);
-  const displayName = sanitizeString(user.displayName, "Pemain EcoBox", 100);
+  const displayName = sanitizeString(user.displayName, "Pemain Cove", 100);
   const email = sanitizeString(user.email, "", 254);
   if (email.length < 3) return null;
 

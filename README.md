@@ -1,4 +1,4 @@
-# EcoBox — Konteks Repositori untuk Agen AI
+# Cove — Konteks Repositori untuk Agen AI
 
 Repositori ini berisi kerangka dan prototipe game god-sandbox ekosistem (inspirasi genre WorldBox, bukan klon 1:1). File ini dibaca oleh agen AI yang akan melanjutkan pengembangan. Baca seluruh file sebelum menulis atau mengubah kode.
 

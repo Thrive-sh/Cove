@@ -1,4 +1,4 @@
-# Panduan Kontribusi EcoBox
+# Panduan Kontribusi Cove
 
 Proyek ini dikerjakan oleh satu pengembang solo (dengan bantuan AI). Struktur modul sengaja dibuat rapi agar fitur baru bisa ditambah tanpa merusak yang lama.
 

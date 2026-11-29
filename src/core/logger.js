@@ -4,10 +4,10 @@
 export const logger = {
   debug: (...args) => {
     if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-      console.log("[EcoBox]", ...args);
+      console.log("[Cove]", ...args);
     }
   },
-  info: (...args) => console.info("[EcoBox]", ...args),
-  warn: (...args) => console.warn("[EcoBox]", ...args),
-  error: (...args) => console.error("[EcoBox]", ...args),
+  info: (...args) => console.info("[Cove]", ...args),
+  warn: (...args) => console.warn("[Cove]", ...args),
+  error: (...args) => console.error("[Cove]", ...args),
 };

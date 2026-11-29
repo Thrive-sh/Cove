@@ -44,7 +44,7 @@ export class UiController {
 
     // Wadah UI supaya canvas tetap bersih dan lapisan UI mudah diatur.
     const root = document.createElement("div");
-    root.className = "ecobox-ui";
+    root.className = "cove-ui";
     document.body.appendChild(root);
     this.root = root;
 

@@ -30,7 +30,7 @@ export class HelpPanel {
           <button class="panel-close" data-action="close" aria-label="Tutup">${icon("close")}</button>
         </header>
         <p class="panel-lead">
-          Ini adalah <strong>versi kosong</strong> dari EcoBox: bentang alam isometrik
+          Ini adalah <strong>versi kosong</strong> dari Cove: bentang alam isometrik
           tanpa bangunan. Jelajahi tanah, lihat jenis ubinnya, dan buat dunia baru
           sebanyak yang kamu mau.
         </p>

@@ -1,4 +1,4 @@
-name: CI EcoBox
+name: CI Cove
 
 on: [push, pull_request]
 

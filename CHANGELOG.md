@@ -1,6 +1,28 @@
-# Changelog EcoBox
+# Changelog Cove
 
 Semua perubahan penting di catat di sini.
+
+## [0.4.4] - Ganti nama: EcoBox menjadi Cove
+
+Nama "Cove" dipilih (bahasa Inggris untuk teluk kecil yang terlindung),
+menggambarkan pulau dengan danau di lembah.
+
+### Diubah
+- `index.html`: judul tab, meta description, label kanvas, teks loading.
+- `manifest.webmanifest`: `name` dan `short_name`.
+- `metadata.json`, `src/i18n/id.json`, `src/i18n/en.json` (`app.title`).
+- `src/core/logger.js`: prefix log menjadi `[Cove]`.
+- `src/main.js`: teks error + memakai `config.brandName`.
+- `src/ui/panels/help.js`, `src/ui/landscape-guard.js`, `src/lib/firebase.js`.
+- `config/game.config.json`: tambah `brandName: "Cove"` supaya nama hanya
+  didefinisikan di satu tempat.
+- CSS: `.ecobox-ui` menjadi `.cove-ui`; `package.json` name menjadi `cove`.
+- Dokumentasi: README, DESIGN, BALANCE, ROADMAP, CONTRIBUTING, CI, blueprint
+  Firebase.
+
+### Sengaja TIDAK diubah
+- Kunci penyimpanan `ecobox_save_*` di `src/save/slots.js` tetap dipakai agar
+  save pemain lama tidak hilang.
 
 ## [0.4.3] - Perbaikan besar: gerak & zoom jadi mulus
 Laporan: "game susah digerakkan, nge-crash, berat". Penyebabnya bukan satu bug,

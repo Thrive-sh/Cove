@@ -1,4 +1,4 @@
-# Balance EcoBox
+# Balance Cove
 
 Angka tuning terpusat. Semua ada di `config/balance.json` dan `src/data/*.json`.
 

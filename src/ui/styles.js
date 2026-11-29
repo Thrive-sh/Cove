@@ -5,7 +5,7 @@
 // Tema: panel krem-hijau ala game simulasi kota klasik, dengan bar atas
 // transparan dan bilah alat bawah berbentuk kapsul.
 
-export const STYLE_ID = "ecobox-ui-styles";
+export const STYLE_ID = "cove-ui-styles";
 
 export const UI_CSS = `
 :root {
@@ -20,7 +20,7 @@ export const UI_CSS = `
   --ui-radius: 14px;
 }
 
-.ecobox-ui, .ecobox-ui * { box-sizing: border-box; }
+.cove-ui, .cove-ui * { box-sizing: border-box; }
 
 /* ------------------------------------------------------------------ HUD */
 .hud-top {
@@ -360,10 +360,10 @@ export const UI_CSS = `
 @keyframes load-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
 .loading-error { color: #ffb4a2; font-size: 12px; line-height: 1.5; max-width: 420px; }
 
-.ecobox-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-.ecobox-ui > * { pointer-events: auto; }
-.ecobox-ui .hud-top, .ecobox-ui .toolbar, .ecobox-ui .minimap, .ecobox-ui .info-card,
-.ecobox-ui .panel-backdrop, .ecobox-ui .toast-host, .ecobox-ui .rotate-overlay { position: fixed; }
+.cove-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+.cove-ui > * { pointer-events: auto; }
+.cove-ui .hud-top, .cove-ui .toolbar, .cove-ui .minimap, .cove-ui .info-card,
+.cove-ui .panel-backdrop, .cove-ui .toast-host, .cove-ui .rotate-overlay { position: fixed; }
 
 /* ----------------------------------------------------- Anjuran Landscape */
 .rotate-overlay {

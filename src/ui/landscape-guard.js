@@ -77,7 +77,7 @@ export class LandscapeGuard {
         <div class="rotate-icon" aria-hidden="true">${icon("rotatePhone")}</div>
         <h2 class="rotate-title">Putar Layar Menyamping</h2>
         <p class="rotate-desc">
-          EcoBox dirancang untuk tampilan landscape agar peta isometrik, peta kecil, dan bilah alat nyaman dimainkan.
+          Cove dirancang untuk tampilan landscape agar peta isometrik, peta kecil, dan bilah alat nyaman dimainkan.
         </p>
         <div class="rotate-actions">
           <button type="button" class="btn btn-primary" data-ref="lock">

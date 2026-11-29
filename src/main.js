@@ -1,5 +1,5 @@
 // src/main.js
-// Bootstrap EcoBox. JANGAN menuliskan logika game di sini.
+// Bootstrap Cove. JANGAN menuliskan logika game di sini.
 // Tugas file ini: bangun dunia, pasang renderer/kamera/input/UI, jalankan loop.
 
 import { config } from "./core/config.js";
@@ -253,7 +253,7 @@ function fatal(error) {
     card.className = "loading-card";
     const title = document.createElement("div");
     title.className = "loading-title";
-    title.textContent = "EcoBox gagal dimuat";
+    title.textContent = `${config.brandName || "Cove"} gagal dimuat`;
     const sub = document.createElement("div");
     sub.className = "loading-sub";
     sub.textContent =
@@ -265,7 +265,7 @@ function fatal(error) {
     card.append(title, sub, err);
     loading.appendChild(card);
   }
-  console.error("EcoBox: gagal memuat", error);
+  console.error(`${config.brandName || "Cove"}: gagal memuat`, error);
 }
 
 if (typeof window !== "undefined") {
