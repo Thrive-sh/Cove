@@ -2,6 +2,43 @@
 
 Semua perubahan penting di catat di sini.
 
+## [0.4.1] - Detail Permukaan: rumput, tebing, air, pohon
+Permintaan: "suasana rumput, pohon, bukit, air, tanah kurang detail". Versi ini
+menambah tekstur nyata pada semua permukaan, tanpa biaya per frame.
+
+### Ditambah
+- `src/render/terrain-detail.js` (baru): detail permukaan murah, digambar sekali
+  ke kanvas ubin lalu di-blit.
+  - `paintGroundDetail`: bintik gelap/terang, rumpun rumput 1-4 helai dengan
+    kemiringan & tinggi acak per ubin (tidak berpola), butir pasir, kerikil.
+  - `paintCliffDetail`: lapisan sedimen ter-klip, retakan, bayangan atas tebing.
+  - `paintWaterDetail`: riak melengkung + kilau tipis.
+- Pencahayaan lereng dihitung dari **beda pusat titik sudut**, jadi kontinu
+  antar ubin (sebelumnya per ubin -> terlihat blok).
+- Tessellation pita adaptif: `SUBDIV_NEAR=12`, `SUBDIV_FAR=7`, 6 kolom per pita.
+  Permukaan melengkung halus di zoom dekat maupun jauh.
+- Garis pantai kini ditentukan oleh **tinggi sub-sel**, bukan status ubin.
+  Danau mengikuti kontur, tidak lagi berbentuk berlian berundak.
+- `paintGroundDetail`/`paintCliffDetail` dipanggil dari cache ubin, sehingga
+  biaya render per frame tetap satu `drawImage` per ubin.
+- Bayangan pohon memanjang sesuai arah matahari + inti bayangan di kaki pohon.
+- Pohon & batu digambar ulang: pinus berlapis runcing, rimba berblok rimbun,
+  batu berfaset dengan lumut.
+
+### Diperbaiki
+- Tepi peta tidak lagi tergenang: generator mengangkat tepi dengan ramp halus
+  bila tepi lebih rendah dari level danau.
+- Bercak air di tanah kering dihilangkan (sub-sel air hanya di ubin pantai).
+- Faset segitiga/segi besar pada medan dihilangkan lewat pencahayaan kontinu.
+- Limiter `clampSlope` tidak lagi melonggarkan 2x yang meninggalkan tanjakan
+  linear panjang ("pita").
+- `limitSlope` tidak dipanggil setelah ramp tepi (akan meratakan dasar danau).
+
+### Catatan performa
+- Build cache ubin diukur lewat jumlah operasi gambar (bukan waktu dinding):
+  ~78 fill/ubin di zoom dekat, ~48 fill/ubin di zoom jauh. Cache dibuang dan
+  dibangun ulang saat tingkat LOD berubah (zoom melewati 0.85).
+
 ## [0.4.0] - Medan 3D Sejati (heightmap)
 
 ### Ditambahkan

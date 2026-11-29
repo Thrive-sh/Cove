@@ -95,6 +95,7 @@ export class Renderer {
     const vis = this._visible;
     if (vis.x1 < vis.x0 || vis.y1 < vis.y0) return;
     if (this.terrainCache.world !== this.world) this.terrainCache.setWorld(this.world);
+    this.terrainCache.setZoom(z);
     this.terrainCache.begin();
 
     // Ke koordinat dunia (piksel isometrik).

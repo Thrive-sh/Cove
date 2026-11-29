@@ -13,10 +13,14 @@
 
 import { tileToScreen } from "./iso.js";
 import { buildColorField, cornerColorHex, waterCornerHex } from "./terrain-paint.js";
+import { paintGroundDetail, paintCliffDetail, paintWaterDetail } from "./terrain-detail.js";
 
 const MAX_TILES = 2400; // batas RAM cache
 const RES = 2; // supersampling untuk layar retina
-const SUBDIV = 6; // 6x6 sub-segitiga per ubin: gradasi halus di lereng curam
+// Subdivisi adaptif: makin dekat kamera, makin halus. Saat zoom jauh faset
+// tidak terlihat, jadi tidak perlu membayar mahal.
+const SUBDIV_NEAR = 12; // 12 pita x 3 kolom = 72 segitiga/ubin (zoom dekat)
+const SUBDIV_FAR = 7;  // 7 pita x 4 kolom = 56 segitiga/ubin (zoom jauh)
 const OVERLAP = 1.06; // sedikit lebih besar agar tidak ada celah antar ubin
 
 export class TerrainCache {
@@ -29,6 +33,7 @@ export class TerrainCache {
     this.version = -1;
     this.field = null;
     this.padTop = this.computePad();
+    this.subdiv = SUBDIV_FAR;
   }
 
   computePad() {
@@ -60,6 +65,20 @@ export class TerrainCache {
     items.sort((a, b) => a[1].used - b[1].used);
     const drop = this.cache.size - MAX_TILES;
     for (let i = 0; i < drop; i++) this.cache.delete(items[i][0]);
+  }
+
+  /** Subdivisi sesuai zoom saat ini (dipakai sebagai bagian kunci cache). */
+  subdivFor(zoom = 1) {
+    return zoom >= 0.85 ? SUBDIV_NEAR : SUBDIV_FAR;
+  }
+
+  /** Beri tahu cache zoom kamera; cache dibuang bila tingkat detail berubah. */
+  setZoom(zoom) {
+    const n = this.subdivFor(zoom);
+    if (this.subdiv !== n) {
+      this.subdiv = n;
+      this.cache.clear();
+    }
   }
 
   get(x, y) {
@@ -111,55 +130,65 @@ export class TerrainCache {
     const nbEast = world.cornerHeight(x + 1, y) - world.waterLevel;
     const nbSouth = world.cornerHeight(x, y + 1) - world.waterLevel;
     const nbEastSouth = world.cornerHeight(x + 1, y + 1) - world.waterLevel;
-    drawCliff(g, {
-      from: { x: cx, y: cy + th - h11 },
-      edge: { x: cx + hw, y: cy + hh - h10 },
-      dropFrom: h10,
-      dropTo: -Math.min(nbEast, nbEastSouth),
-      cliffColor: "#6f5d3e",
-      topRef: { x: cx, y: cy + th - h11 },
-    });
-    drawCliff(g, {
-      from: { x: cx - hw, y: cy + hh - h01 },
-      edge: { x: cx, y: cy + th - h11 },
-      dropFrom: h01,
-      dropTo: -Math.min(nbSouth, nbEastSouth),
-      cliffColor: "#5d4d33",
-      topRef: { x: cx - hw, y: cy + hh - h01 },
-    });
-
-    if (avg < 0.01) {
-      // Permukaan air: datar. Warna diambil per titik sudut dari field air
-      // sehingga danau bergradasi mulus antar ubin (tanpa kotak).
-      const wc00 = hexRgb(waterCornerHex(field, x, y));
-      const wc10 = hexRgb(waterCornerHex(field, x + 1, y));
-      const wc01 = hexRgb(waterCornerHex(field, x, y + 1));
-      const wc11 = hexRgb(waterCornerHex(field, x + 1, y + 1));
-      const n = SUBDIV;
-      for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) {
-          const u0 = i / n;
-          const u1 = (i + 1) / n;
-          const v0 = j / n;
-          const v1 = (j + 1) / n;
-          const P = (u, v) => {
-            const px = cx + (u - v) * hw;
-            const py = cy + (u + v) * hh;
-            return expand(px, py, midU, midV);
-          };
-          const mix = (u, v) => {
-            const r = wc00[0] * (1 - u) * (1 - v) + wc10[0] * u * (1 - v) + wc01[0] * (1 - u) * v + wc11[0] * u * v;
-            const g = wc00[1] * (1 - u) * (1 - v) + wc10[1] * u * (1 - v) + wc01[1] * (1 - u) * v + wc11[1] * u * v;
-            const b = wc00[2] * (1 - u) * (1 - v) + wc10[2] * u * (1 - v) + wc01[2] * (1 - u) * v + wc11[2] * u * v;
-            return [r, g, b];
-          };
-          const c0 = mix(u0, v0), c1 = mix(u1, v0), c2 = mix(u1, v1), c3 = mix(u0, v1);
-          fillFlat(g, P(u0, v0), P(u1, v0), P(u0, v1), c0, c1, c3);
-          fillFlat(g, P(u1, v0), P(u1, v1), P(u0, v1), c1, c2, c3);
-        }
-      }
-      return { canvas, ox: cx, oy: cy, w, h, used: this.frameId };
+    const eastTop = { x: cx, y: cy + th - h11 };
+    const eastMid = { x: cx + hw, y: cy + hh - h10 };
+    const eastDrop = h10 - -Math.min(nbEast, nbEastSouth);
+    if (drawCliff(g, eastTop, eastMid, h10, -Math.min(nbEast, nbEastSouth), "#7a6847")) {
+      paintCliffDetail(
+        g,
+        [
+          [eastTop.x, eastTop.y],
+          [eastMid.x, eastMid.y],
+          [eastMid.x, eastMid.y + eastDrop],
+          [eastTop.x, eastTop.y + eastDrop],
+        ],
+        x,
+        y,
+        0,
+      );
     }
+
+    const southTop = { x: cx - hw, y: cy + hh - h01 };
+    const southMid = { x: cx, y: cy + th - h11 };
+    const southDrop = h01 - -Math.min(nbSouth, nbEastSouth);
+    if (drawCliff(g, southTop, southMid, h01, -Math.min(nbSouth, nbEastSouth), "#675537")) {
+      paintCliffDetail(
+        g,
+        [
+          [southTop.x, southTop.y],
+          [southMid.x, southMid.y],
+          [southMid.x, southMid.y + southDrop],
+          [southTop.x, southTop.y + southDrop],
+        ],
+        x,
+        y,
+        1,
+      );
+    }
+
+    // Cahaya di titik sudut dihitung dari beda pusat tetangga, sehingga
+    // nilainya KONTINU antar ubin (tiap sudut dipakai bersama 4 ubin).
+    // Dulu cahaya dihitung dari gradien dalam ubin saja -> blok seukuran ubin.
+    const cornerLight = (ci, cj) => {
+      const hl = world.cornerHeight(Math.max(0, ci - 1), cj) - world.waterLevel;
+      const hr = world.cornerHeight(Math.min(world.width, ci + 1), cj) - world.waterLevel;
+      const hu = world.cornerHeight(ci, Math.max(0, cj - 1)) - world.waterLevel;
+      const hd = world.cornerHeight(ci, Math.min(world.height, cj + 1)) - world.waterLevel;
+      const du = (hr - hl) * 0.5;
+      const dv = (hd - hu) * 0.5;
+      const k = 0.30;
+      const nx = -du * k;
+      const ny = -dv * k;
+      const len = Math.hypot(nx, ny, 1) || 1;
+      const sx = -0.55, sy = -0.55, sz = 0.62;
+      const slen = Math.hypot(sx, sy, sz);
+      const dot = (nx * sx + ny * sy + sz) / (len * slen);
+      return 0.62 + Math.max(0, Math.min(1, dot)) * 0.52;
+    };
+    const l00 = cornerLight(x, y);
+    const l10 = cornerLight(x + 1, y);
+    const l01 = cornerLight(x, y + 1);
+    const l11 = cornerLight(x + 1, y + 1);
 
     // Warna 4 sudut (sudah memperhitungkan pencahayaan lereng).
     const c00 = cornerColorHex(field, x, y, 1);
@@ -171,53 +200,119 @@ export class TerrainCache {
     const rgb01 = hexRgb(c01);
     const rgb11 = hexRgb(c11);
 
-    // Tessellation: SUBDIV x SUBDIV sel, tiap sel 2 segitiga berwarna rata
-    // (warna dirata-rata dari 3 titik sudutnya) -> gradasi halus.
-    const n = SUBDIV;
-    const pos = [];
-    const col = [];
-    for (let j = 0; j <= n; j++) {
-      for (let i = 0; i <= n; i++) {
-        const u = i / n;
-        const v = j / n;
-        // Tinggi bilinear.
-        const hgt =
-          h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v;
-        let px = cx + (u - v) * hw;
-        let py = cy + (u + v) * hh - hgt;
-        const e = expand(px, py, midU, midV);
-        px = e[0];
-        py = e[1];
-        pos.push([px, py]);
+    // Warna air di 4 titik sudut (gradasi antar ubin tetap mulus).
+    const waterRgb = [
+      hexRgb(waterCornerHex(field, x, y)),
+      hexRgb(waterCornerHex(field, x + 1, y)),
+      hexRgb(waterCornerHex(field, x, y + 1)),
+      hexRgb(waterCornerHex(field, x + 1, y + 1)),
+    ];
 
-        // Warna bilinear antar 4 sudut.
-        const r =
-          rgb00[0] * (1 - u) * (1 - v) + rgb10[0] * u * (1 - v) + rgb01[0] * (1 - u) * v + rgb11[0] * u * v;
-        const gg =
-          rgb00[1] * (1 - u) * (1 - v) + rgb10[1] * u * (1 - v) + rgb01[1] * (1 - u) * v + rgb11[1] * u * v;
-        const b =
-          rgb00[2] * (1 - u) * (1 - v) + rgb10[2] * u * (1 - v) + rgb01[2] * (1 - u) * v + rgb11[2] * u * v;
-        // Pencahayaan dari kemiringan lokal (turunan bilinear).
-        const dhdu = (h10 - h00) * (1 - v) + (h11 - h01) * v;
-        const dhdv = (h01 - h00) * (1 - u) + (h11 - h10) * u;
-        const light = slopeLight(dhdu, dhdv);
-        col.push([r * light, gg * light, b * light]);
+    // Tessellation BERGARIS (bukan grid 2D): ubin dipecah menjadi n pita
+    // sepanjang arah u, tiap pita terdiri dari 2 segitiga. Jumlah segitiga
+    // turun ~n kali dibanding grid n x n, sementara gradasi tinggi tetap
+    // mulus karena tiap pita punya tinggi sendiri di kedua ujungnya.
+    const n = this.subdiv || SUBDIV_FAR;
+
+    // Tinggi permukaan di titik (u,v).
+    const hgtAt = (u, v) => h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v;
+    const project = (u, v) => {
+      const px = cx + (u - v) * hw;
+      const py = cy + (u + v) * hh - hgtAt(u, v);
+      return expand(px, py, midU, midV);
+    };
+    const mixLand = (u, v) => [
+      (rgb00[0] * (1 - u) * (1 - v) + rgb10[0] * u * (1 - v) + rgb01[0] * (1 - u) * v + rgb11[0] * u * v),
+      (rgb00[1] * (1 - u) * (1 - v) + rgb10[1] * u * (1 - v) + rgb01[1] * (1 - u) * v + rgb11[1] * u * v),
+      (rgb00[2] * (1 - u) * (1 - v) + rgb10[2] * u * (1 - v) + rgb01[2] * (1 - u) * v + rgb11[2] * u * v),
+    ];
+    const mixWater = (u, v) => [
+      (waterRgb[0][0] * (1 - u) * (1 - v) + waterRgb[1][0] * u * (1 - v) + waterRgb[2][0] * (1 - u) * v + waterRgb[3][0] * u * v),
+      (waterRgb[0][1] * (1 - u) * (1 - v) + waterRgb[1][1] * u * (1 - v) + waterRgb[2][1] * (1 - u) * v + waterRgb[3][1] * u * v),
+      (waterRgb[0][2] * (1 - u) * (1 - v) + waterRgb[1][2] * u * (1 - v) + waterRgb[2][2] * (1 - u) * v + waterRgb[3][2] * u * v),
+    ];
+
+    // Air ditentukan oleh TINGGI SUB-SEL terhadap garis air, bukan oleh status
+    // ubin. Ini yang membuat garis pantai mengikuti kontur (organik) dan
+    // tidak lagi berundak mengikuti batas ubin.
+    const tileType = world.getTile(x, y) || "grass";
+    const isWaterTile = tileType === "water" || tileType === "deepWater";
+
+    // Ubin ini dianggap "pantai" bila ada ubin air di sekitarnya (8 arah).
+    // Hanya ubin pantai yang boleh menampilkan sub-sel air; ubin darat jauh
+    // tetap 100% darat sehingga tidak ada bercak biru di tengah hutan.
+    let nearWater = isWaterTile;
+    if (!nearWater) {
+      outer: for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const t = world.getTile(x + di, y + dj);
+          if (t === "water" || t === "deepWater") { nearWater = true; break outer; }
+        }
       }
     }
 
-    const idx = (i, j) => j * (n + 1) + i;
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        const a = idx(i, j);
-        const b = idx(i + 1, j);
-        const c = idx(i, j + 1);
-        const d = idx(i + 1, j + 1);
-        fillFlat(g, pos[a], pos[b], pos[c], col[a], col[b], col[c]);
-        fillFlat(g, pos[b], pos[d], pos[c], col[b], col[d], col[c]);
+    // Garis pantai = kontur tinggi murni. Pita transisi sempit (BAND) yang
+    // dipusatkan di garis air, dipakai sama untuk ubin air maupun ubin pantai.
+    // Dengan begitu bentuk danau mengikuti medan, bukan batas ubin.
+    const BAND = 0.12;
+    const wetMix = (u, v) => {
+      if (!nearWater) return 0;
+      const h = hgtAt(u, v);
+      return Math.min(1, Math.max(0, 0.5 - h / (BAND * 2)));
+    };
+
+    const colorAt = (u, v) => {
+      const t = wetMix(u, v);
+      const L = mixLand(u, v);
+      if (t <= 0) return L;
+      const W = mixWater(u, v);
+      return [L[0] + (W[0] - L[0]) * t, L[1] + (W[1] - L[1]) * t, L[2] + (W[2] - L[2]) * t];
+    };
+
+    // Faktor cahaya lereng dari gradien tinggi nyata di (u,v). Ini yang
+    // membuat bukit terlihat timbul, bukan sekadar bidang datar berwarna.
+    const lightAt = (u, v) =>
+      (l00 * (1 - u) * (1 - v) + l10 * u * (1 - v) + l01 * (1 - u) * v + l11 * u * v);
+    const shadeRgb = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+
+    // ---- Sel pita: 1 fill per sel, warna rata-rata sel -------------------
+    // Cahaya sudah kontinu antar ubin, jadi sisa perbedaan antar sel kecil dan
+    // tidak lagi terbaca sebagai faset.
+    // Ubin pantai memakai sel lebih rapat supaya kontur garis air halus dan
+    // tidak terlihat berundak. Ubin lain cukup memakai sel biasa (murah).
+    const rows = nearWater ? n * 2 : n;
+    const uSteps = nearWater ? 12 : 6;
+    for (let row = 0; row < rows; row++) {
+      const v0 = row / rows;
+      const v1 = (row + 1) / rows;
+      for (let col = 0; col < uSteps; col++) {
+        const u0 = col / uSteps;
+        const u1 = (col + 1) / uSteps;
+        const ca = shadeRgb(colorAt(u0, v0), lightAt(u0, v0));
+        const cb = shadeRgb(colorAt(u1, v0), lightAt(u1, v0));
+        const cc = shadeRgb(colorAt(u0, v1), lightAt(u0, v1));
+        const cd = shadeRgb(colorAt(u1, v1), lightAt(u1, v1));
+        const avg = avgRgb(ca, cb, cc, cd);
+        fillPoly(g, [project(u0, v0), project(u1, v0), project(u1, v1), project(u0, v1)], avg);
       }
     }
 
-    paintSpeckles(g, x, y, t, th, cx, cy, h00, h10, h01, h11);
+    if (avg < 0.01) {
+      paintWaterDetail(g, { x, y, cx, cy, hw, hh });
+    }
+
+    const kind = (world.getTile(x, y) || "grass");
+    paintGroundDetail(g, {
+      x,
+      y,
+      cx,
+      cy,
+      hw,
+      hh,
+      kind,
+      heights: (u, v) =>
+        h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v,
+    });
 
     return { canvas, ox: cx, oy: cy, w, h, used: this.frameId };
   }
@@ -228,18 +323,18 @@ export class TerrainCache {
  * `edge` adalah titik sudut, `dropFrom` tinggi permukaan di situ, dan
  * `dropTo` tinggi tetangga (bisa negatif untuk dasar air).
  */
-function drawCliff(g, opts) {
-  const drop = opts.dropFrom - opts.dropTo;
-  if (drop <= 0.45) return;
-  const { from, edge } = opts;
+function drawCliff(g, from, edge, dropFrom, dropTo, cliffColor) {
+  const drop = dropFrom - dropTo;
+  if (drop <= 0.45) return false;
   g.beginPath();
   g.moveTo(from.x, from.y);
   g.lineTo(edge.x, edge.y);
   g.lineTo(edge.x, edge.y + drop);
   g.lineTo(from.x, from.y + drop);
   g.closePath();
-  g.fillStyle = opts.cliffColor;
+  g.fillStyle = cliffColor;
   g.fill();
+  return true;
 }
 
 function expand(px, py, cx, cy) {
@@ -248,13 +343,37 @@ function expand(px, py, cx, cy) {
 
 /** Cahaya dari kemiringan lokal (dh/du, dh/dv). */
 function slopeLight(dhdu, dhdv) {
-  // Normal permukaan: (-dh/du, -dh/dv, 1) -> dot dengan matahari kiri-atas.
-  const nx = -dhdu;
-  const ny = -dhdv;
+  // Vektor normal permukaan dari turunan bilinear. Skala gradien diperkecil
+  // (0.16) karena kemiringan antar titik sudut hanya beberapa piksel, tapi
+  // pengaruhnya harus terasa supaya bukit terbaca.
+  const nx = -dhdu * 0.16;
+  const ny = -dhdv * 0.16;
   const nz = 1;
   const len = Math.hypot(nx, ny, nz) || 1;
-  const dot = (nx * -0.55 + ny * -0.55 + nz * 0.63) / (len * Math.hypot(0.55, 0.55, 0.63));
-  return 0.80 + Math.max(0, dot) * 0.30;
+  // Matahari dari kiri-atas (x negatif, y negatif, z positif).
+  const sx = -0.55;
+  const sy = -0.55;
+  const sz = 0.62;
+  const slen = Math.hypot(sx, sy, sz);
+  const dot = (nx * sx + ny * sy + nz * sz) / (len * slen);
+  const clamped = Math.max(0, Math.min(1, dot));
+  // 0.62 (lereng jauh dari matahari) .. 1.13 (lereng menghadap matahari).
+  return 0.62 + clamped * 0.51;
+}
+
+function avgRgb(...list) {
+  let r = 0, g = 0, b = 0;
+  for (const c of list) { r += c[0]; g += c[1]; b += c[2]; }
+  return [r / list.length, g / list.length, b / list.length];
+}
+
+function fillPoly(g, pts, c) {
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
+  g.closePath();
+  g.fillStyle = `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+  g.fill();
 }
 
 function fillFlat(g, a, b, c, ca, cb, cc) {
@@ -273,34 +392,6 @@ function fillFlat(g, a, b, c, ca, cb, cc) {
 function hexRgb(hex) {
   const v = parseInt(hex.replace("#", ""), 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-}
-
-/** Bintik rumput halus (seeded, hanya di dalam belah ketupat). */
-function paintSpeckles(g, x, y, t, th, cx, cy, h00, h10, h01, h11) {
-  const seed = hash2(x, y);
-  g.fillStyle = "rgba(46, 74, 28, 0.085)";
-  for (let k = 0; k < 7; k++) {
-    const u = frac(seed + k * 37.13);
-    const v = frac(seed * 1.7 + k * 11.71);
-    const r3 = frac(seed * 2.3 + k * 5.31);
-    if (u + v > 1) continue;
-    const hx = h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v;
-    const px = cx + (u - v) * (t / 2);
-    const py = cy + (u + v) * (th / 2) - hx;
-    g.beginPath();
-    g.ellipse(px, py, 1.3 + r3 * 1.5, (1.3 + r3 * 1.5) * 0.55, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-}
-
-function hash2(x, y) {
-  let h = (x * 374761393 + y * 668265263) >>> 0;
-  h = (h ^ (h >>> 13)) * 1274126177;
-  return (h >>> 0) / 4294967296;
-}
-
-function frac(v) {
-  return v - Math.floor(v);
 }
 
 // (dipakai untuk uji/kompatibilitas)

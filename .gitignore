@@ -1,0 +1,10 @@
+# Alat pratinjau lokal (rasterizer Canvas2D untuk verifikasi tanpa browser)
+.preview/
+
+# Berkas sistem / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Dependency (proyek ini tanpa package.json, jaga-jaga bila ditambah nanti)
+node_modules/

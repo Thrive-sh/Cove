@@ -125,8 +125,11 @@ function clampSlope(heights, w, h, maxStep = 6, passes = 40) {
         }
         if (hi === -Infinity) continue;
         const v = heights[idx];
-        const limitHi = lo + maxStep * 2; // boleh lebih tinggi dari tetangga terendah
-        const limitLo = hi - maxStep * 2;
+        // Cukup dijaga dalam rentang maxStep dari tetangga, tanpa melonggarkan
+        // 2x (pelonggaran itu membuat limiter "belajar" dari blok datar dan
+        // meninggalkan tanjakan linear panjang yang terlihat seperti pita).
+        const limitHi = lo + maxStep;
+        const limitLo = hi - maxStep;
         let next = v;
         if (v > limitHi) next = limitHi;
         else if (v < limitLo) next = limitLo;
@@ -161,7 +164,7 @@ export class Generator {
         x: 4 + smoothNoise(i * 2.7, 0.5, seed) * (w - 8),
         y: 4 + smoothNoise(0.5, i * 3.1, seed + 1) * (h - 8),
         r: 6 + smoothNoise(i, i, seed + 2) * 9,
-        amp: 8 + smoothNoise(i, 9, seed + 3) * 14,
+        amp: 10 + smoothNoise(i, 9, seed + 3) * 17,
       });
     }
 
@@ -174,7 +177,7 @@ export class Generator {
         n += smoothNoise(i * 0.045, j * 0.045, seed + 11) * 1.0;
         n += smoothNoise(i * 0.1, j * 0.1, seed + 12) * 0.38;
         n += smoothNoise(i * 0.22, j * 0.22, seed + 13) * 0.12;
-        let height = n * 11;
+        let height = n * 12;
 
         // Bukit membulat tambahan.
         for (const b of bumps) {
@@ -197,7 +200,7 @@ export class Generator {
     // tepi peta) dan ukurannya menyesuaikan peta kecil.
     // Peta kecil butuh danau yang relatif lebih besar supaya tetap terlihat
     // sebagai danau (bukan genangan sepetak).
-    const lakeR = Math.min(w, h) * (w < 40 ? 0.15 : 0.115);
+    const lakeR = Math.min(w, h) * (w < 40 ? 0.165 : 0.132);
     const lake = {
       cx: Math.max(lakeR * 2.4, Math.min(w - lakeR * 2.4, w * 0.32)),
       cy: Math.max(lakeR * 2.4, Math.min(h - lakeR * 2.4, h * 0.34)),
@@ -377,7 +380,33 @@ export class Generator {
     }
     // Level air danau: seperempat kedalaman mangkuk di atas dasarnya, jadi
     // selalu ada genangan yang cukup tanpa meluap ke bibir.
-    const wl = lakeBasin + Math.max(3.0, (lakeFloor - lakeBasin) * 0.42);
+    // Tepi peta harus selalu di atas air. Cek minimum tinggi di cincin tepi,
+    // lalu batasi garis air agar tetap di bawahnya.
+    let edgeMin = Infinity;
+    for (let j = 0; j <= h; j++) {
+      for (let i = 0; i <= w; i++) {
+        if (Math.min(i, j, w - i, h - j) > 2) continue;
+        edgeMin = Math.min(edgeMin, heights[j * stride + i]);
+      }
+    }
+    const lakeLevel = lakeBasin + Math.max(3.6, (lakeFloor - lakeBasin) * 0.5);
+    // Kalau tepi ternyata lebih rendah dari level danau, NAIKKAN tepi dengan
+    // ramp halus (bukan turunkan air, yang akan mengeringkan danau).
+    if (edgeMin < lakeLevel + 1.2) {
+      const need = lakeLevel + 1.2 - edgeMin;
+      for (let j = 0; j <= h; j++) {
+        for (let i = 0; i <= w; i++) {
+          const e = Math.min(i, j, w - i, h - j);
+          if (e > 5) continue;
+          const f = 1 - e / 6; // 1 di tepi -> 0 di dalam
+          heights[j * stride + i] += need * f * f;
+        }
+      }
+      // Sengaja TIDAK memanggil limitSlope di sini: ramp f*f sudah kontinu di
+      // e=6 (f=0), dan limiter global akan meratakan dasar danau sehingga
+      // danau menyusut/hilang.
+    }
+    const wl = lakeLevel;
     grid.waterLevel = wl;
     lake.level = wl;
 

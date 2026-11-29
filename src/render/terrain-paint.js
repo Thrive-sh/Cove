@@ -122,8 +122,10 @@ export function waterCornerHex(field, i, j) {
 
 /** Warna air menurut kedalaman (0 dangkal..1 dalam). */
 export function waterColorHex(depth) {
-  const shallow = { r: 112, g: 172, b: 184 };
-  const deep = { r: 32, g: 82, b: 108 };
+  // Warna air dibuat lebih pekat & kebiruan (bukan biru langit) supaya
+  // permukaan air terbaca sebagai air, bukan sebagai langit.
+  const shallow = { r: 96, g: 164, b: 170 };
+  const deep = { r: 26, g: 74, b: 104 };
   const t = Math.min(1, Math.max(0, depth));
   return rgbToHex(
     shallow.r + (deep.r - shallow.r) * t,

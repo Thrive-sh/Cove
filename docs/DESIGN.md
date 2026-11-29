@@ -41,3 +41,21 @@ Sejak v0.4.0 tanah bukan lagi satu warna per ubin, melainkan permukaan 3D:
 Prinsip yang dipegang: **semua bentuk diselesaikan dulu, baru lereng
 dihaluskan, baru ubin diketik**. Membalik urutan ini pernah menghasilkan dinding
 setinggi 60 px di tepi air.
+
+### Detail permukaan (0.4.1)
+
+Medan dasar saja terasa datar, jadi tiap permukaan diberi detail yang
+digambar sekali ke kanvas ubin:
+
+- **Rumput**: bintik gelap/terang rapat + 1-4 rumpun helai rumput dengan
+  tinggi, kemiringan, dan jumlah helai yang berbeda tiap ubin. Pola seragam
+  terbaca sebagai tekstur buatan, jadi jumlahnya diacak dari hash ubin.
+- **Tebing**: dinding vertikal di sisi timur/selatan saat beda tinggi > 0.45 px,
+  diberi lapisan sedimen, retakan, dan bayangan atas.
+- **Air**: riak melengkung dan kilau tipis di permukaan. Garis pantai mengikuti
+  tinggi sub-sel, bukan batas ubin, sehingga danau terlihat organik.
+- **Pohon/batu**: pinus berlapis runcing, rimba berblok rimbun, batu berfaset
+  dengan lumut; bayangan memanjang sesuai arah matahari.
+
+Semua detail ini adalah gambar statis di cache ubin. Tidak ada perhitungan
+per frame selain satu `drawImage` per ubin.
