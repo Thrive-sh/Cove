@@ -2,6 +2,41 @@
 
 Semua perubahan penting di catat di sini.
 
+## [0.4.0] - Medan 3D Sejati (heightmap)
+
+### Ditambahkan
+- **Heightmap di `src/world/grid.js`**: `heights` (Float32Array titik sudut),
+  `cornerHeight`, `setCornerHeight`, `heightAt` (bilinear), `maxHeight`.
+  Tinggi dihitung per TITIK SUDUT ubin, jadi tanah mengalir mulus dan tidak
+  lagi bertangga per petak.
+- **`src/render/mesh.js`**: normal permukaan, model cahaya matahari
+  (`lightFactor`), `tileMesh`, `waterDepth`, `SEA_EPSILON`.
+- **`src/render/terrain-paint.js`**: `buildColorField` — warna titik sudut =
+  rata-rata 4 ubin di sekelilingnya + mottling noise, sehingga transisi
+  rumput → pasir → air tidak terlihat sebagai kotak. Plus `waterCornerHex`
+  untuk gradasi kedalaman danau.
+- **`src/render/terrain-cache.js`**: tiap ubin dipra-render ke canvas kecil
+  (tessellation 6x6 segitiga, supersampling 2x, dinding tebing, bintik rumput),
+  lalu cukup `drawImage` per ubin saat menggambar frame. Ini yang menghilangkan
+  pola kotak/garis diagonal dan tetap ringan di HP RAM 4GB.
+- **Generator v3-v5**: fBm 3 oktaf + bukit gaussian, cekungan danau mangkuk
+  halus, sungai yang mengalir menurun mengikuti kontur, `limitSlope` +
+  `clampSlope` agar tidak ada dinding curam, dan pengeringan tepi peta.
+  Air memakai model per-cekungan (danau/sungai punya level sendiri).
+- **Tes baru**: heightmap mulus (selisih tinggi antar sudut < 14 px), ubin air
+  selalu di bawah garis air, dan tidak ada ubin air di tepi peta.
+
+### Diperbaiki
+- Pola papan catur / pita diagonal pada tanah (gradien per segitiga diganti
+  cache per ubin).
+- Danau yang tidak tergenang dan sungai yang menghilang setelah penghalusan.
+- Dinding setinggi 60+ px di tepi danau/sungai akibat pemotongan `Math.min`.
+- Pohon yang tampak seperti bayangan gelap (bayangan terlalu pekat, semak
+  terlalu gelap) serta tinggi pohon yang terlalu kecil.
+
+### Diubah
+- Tipe ubin `mountain` dihapus; ketinggian sekarang murni dari heightmap.
+
 ## [0.3.0] - Padang Isometrik (versi kosong)
 
 ### Ditambahkan

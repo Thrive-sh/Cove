@@ -90,16 +90,67 @@ test("generator: selalu ada rumput & ada air (danau)", () => {
   assert.ok(sand > 10, "garis pantai ada");
 });
 
-test("generator: elevasi 0..2 dan tepi peta lebih rendah", () => {
+test("generator: heightmap mulus, tepi kering, danau tergenang", () => {
   const g = Generator.generate(new Grid(32, 32), { seed: 5 });
+  const wl = g.waterLevel;
+
+  // Heightmap 33x33 titik sudut dan nilainya masuk akal.
+  assert.equal(g.heights.length, 33 * 33, "ukuran heightmap");
+  let maxH = 0;
+  for (let k = 0; k < g.heights.length; k++) {
+    assert.ok(Number.isFinite(g.heights[k]), "tinggi berhingga");
+    maxH = Math.max(maxH, g.heights[k]);
+  }
+  assert.ok(maxH > wl, "ada bukit di atas garis air");
+  assert.ok(wl > 0, "garis air positif");
+
+  // Tepi peta tidak boleh punya UBIN AIR. (Tinggi sudut di tepi boleh sedikit
+  // di bawah garis air danau — itu tidak terlihat basah karena model air
+  // berbasis cekungan, bukan garis air global.)
+  const edgeTiles = [];
+  for (let i = 0; i < 32; i++) {
+    edgeTiles.push([i, 0], [i, 31], [0, i], [31, i]);
+  }
+  const wetEdges = edgeTiles.filter(([x, y]) => {
+    const t = g.getTile(x, y);
+    return t === "water" || t === "deepWater";
+  });
+  assert.equal(wetEdges.length, 0, `tidak ada ubin air di tepi (${wetEdges.length})`);
+
+  // Model air: cekungan (danau/sungai) punya level sendiri. Ubin bertipe air
+  // wajib berada di bawah garis air; sebaliknya tidak wajib (tanah rendah di
+  // luar cekungan tetap kering). Jadi yang diuji satu arah saja.
+  let mismatch = 0;
+  let water = 0;
   for (let x = 0; x < 32; x++) {
     for (let y = 0; y < 32; y++) {
-      const e = g.getElevation(x, y);
-      assert.ok(e >= 0 && e <= 2, "elevasi dalam 0..2");
+      const avg =
+        (g.cornerHeight(x, y) +
+          g.cornerHeight(x + 1, y) +
+          g.cornerHeight(x, y + 1) +
+          g.cornerHeight(x + 1, y + 1)) /
+        4;
+      const type = g.getTile(x, y);
+      const wet = type === "water" || type === "deepWater";
+      if (wet) {
+        water++;
+        if (avg >= wl) mismatch++;
+      }
     }
   }
-  assert.equal(g.getElevation(0, 0), 0);
-  assert.equal(g.getElevation(31, 31), 0);
+  assert.ok(water > 10, "danau/sungai ada");
+  assert.equal(mismatch, 0, "ubin air selalu di bawah garis air");
+
+  // Kemiringan antar titik sudut tidak boleh ekstrem (medan mengalir, bukan
+  // tebing kotak).
+  let maxSlope = 0;
+  for (let j = 0; j <= 32; j++) {
+    for (let i = 0; i < 32; i++) {
+      maxSlope = Math.max(maxSlope, Math.abs(g.cornerHeight(i, j) - g.cornerHeight(i + 1, j)));
+      maxSlope = Math.max(maxSlope, Math.abs(g.cornerHeight(i, j) - g.cornerHeight(i, j + 1)));
+    }
+  }
+  assert.ok(maxSlope < 14, `kemiringan wajar (${maxSlope.toFixed(1)})`);
 });
 
 test("terrain: daftar passable konsisten dengan tipe", () => {

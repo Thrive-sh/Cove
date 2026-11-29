@@ -40,7 +40,8 @@ export function propAt(tile, tx, ty) {
     return n > 0.92 ? { kind: "bush", scale: 0.4, jitter: n } : null;
   }
   if (tile === "mountain") {
-    return n > 0.4 ? { kind: "rock", scale: 0.65 + tileNoise(tx, ty, 47) * 0.45, jitter: n } : null;
+    // Batuan hanya sesekali, supaya lereng tetap terlihat seperti padang.
+    return n > 0.72 ? { kind: "rock", scale: 0.65 + tileNoise(tx, ty, 47) * 0.45, jitter: n } : null;
   }
   return null;
 }
@@ -67,7 +68,7 @@ export function collectPropsByDepth(world, vis) {
 }
 
 /** Gambar bayangan + properti satu kedalaman. */
-export function drawPropsForDepth(ctx, list, surfaceOffset, tileW, tileH, zoom) {
+export function drawPropsForDepth(ctx, list, surfaceOffset, tileW, tileH, zoom, world = null) {
   if (!list.length) return;
   // Urutkan kiri -> kanan supaya pohon kanan menutupi pohon kiri bila berimpit.
   list.sort((a, b) => a.y - b.y);
@@ -99,16 +100,16 @@ export function drawPropsForDepth(ctx, list, surfaceOffset, tileW, tileH, zoom) 
 
   const shadow = new Path2D();
   for (const item of list) {
-    const pos = basePoint(item, surfaceOffset, tileW, tileH);
-    const r = tileW * 0.16 * item.prop.scale;
+    const pos = basePoint(item, surfaceOffset, tileW, tileH, world);
+    const r = tileW * 0.115 * item.prop.scale;
     shadow.moveTo(pos.cx + r, pos.cy);
-    shadow.ellipse(pos.cx, pos.cy, r, r * 0.48, 0, 0, Math.PI * 2);
+    shadow.ellipse(pos.cx, pos.cy, r, r * 0.45, 0, 0, Math.PI * 2);
   }
-  ctx.fillStyle = "rgba(28,44,22,0.20)";
+  ctx.fillStyle = "rgba(32,50,26,0.085)";
   ctx.fill(shadow);
 
   for (const item of list) {
-    const pos = basePoint(item, surfaceOffset, tileW, tileH);
+    const pos = basePoint(item, surfaceOffset, tileW, tileH, world);
     const variant = tileNoise(item.x, item.y, 57);
     const sprite = getSprite(item.prop, tileW, variant);
     if (sprite) {
@@ -185,12 +186,22 @@ export function clearSpriteCache() {
   SPRITE_CACHE.clear();
 }
 
-function basePoint(item, surfaceOffset, tileW, tileH) {
+function basePoint(item, surfaceOffset, tileW, tileH, world) {
   const p = tileToScreen(item.x, item.y, tileW, tileH);
-  const off = surfaceOffset(item.x, item.y);
+  // Posisikan pohon di titik acak dalam ubin, lalu ikuti tinggi tanah di
+  // titik itu (bukan tinggi rata-rata ubin) supaya pohon di lereng tetap
+  // menapak tanah.
+  const fx = item.x + 0.5 + (tileNoise(item.x, item.y, 9) - 0.5) * 0.34;
+  const fy = item.y + 0.5 + (tileNoise(item.x, item.y, 13) - 0.5) * 0.34;
+  let ground;
+  if (world && typeof world.heightAt === "function" && world.waterLevel !== undefined) {
+    ground = world.heightAt(fx, fy) - world.waterLevel;
+  } else {
+    ground = -surfaceOffset(item.x, item.y);
+  }
   return {
-    cx: p.x + (tileNoise(item.x, item.y, 9) - 0.5) * tileW * 0.32,
-    cy: p.y + off + tileH * 0.55 + (tileNoise(item.x, item.y, 13) - 0.5) * tileH * 0.2,
+    cx: p.x + (fx - item.x - 0.5) * tileW,
+    cy: p.y + tileH / 2 + (fy - item.y - 0.5) * tileH - ground,
   };
 }
 
@@ -203,7 +214,7 @@ export function drawProp(ctx, prop, cx, cy, tileW, variant = 0) {
 
 function drawTree(ctx, cx, cy, s, kind, variant) {
   const style = TREE_STYLES[kind] || TREE_STYLES.broadleaf;
-  const h = (kind === "pine" ? 32 : 24) * s;
+  const h = (kind === "pine" ? 40 : 30) * s;
   const trunkW = 2.3 * s;
   const lean = (variant - 0.5) * 2 * s;
 
@@ -219,7 +230,7 @@ function drawTree(ctx, cx, cy, s, kind, variant) {
 
   if (kind === "pine") {
     for (let i = 0; i < 3; i++) {
-      const w = (13 - i * 3) * s;
+      const w = (16 - i * 3.6) * s;
       const yBase = cy - h * (0.3 + i * 0.23);
       const yTip = yBase - h * 0.42;
       const bx = cx + lean * (0.3 + i * 0.2);
@@ -244,13 +255,15 @@ function drawTree(ctx, cx, cy, s, kind, variant) {
     return;
   }
 
-  const r = 8 * s;
+  const r = 10 * s;
   const topY = cy - h * 0.82;
   const blobs = [
-    { x: cx + lean - r * 0.8, y: cy - h * 0.44, rr: r * 0.8, c: style.leaves[0] },
+    { x: cx + lean - r * 0.8, y: cy - h * 0.44, rr: r * 0.8, c: style.leaves[1] },
     { x: cx + lean + r * 0.75, y: cy - h * 0.48, rr: r * 0.78, c: style.leaves[1] },
     { x: cx + lean * 1.3, y: topY, rr: r, c: style.leaves[2] },
     { x: cx + lean * 1.1 - r * 0.25, y: topY - r * 0.3, rr: r * 0.62, c: style.leaves[3] },
+    // Sisi gelap di bawah supaya pohon terbaca sebagai volume.
+    { x: cx + lean - r * 0.15, y: cy - h * 0.28, rr: r * 0.72, c: style.leaves[0] },
   ];
   for (const b of blobs) {
     ctx.beginPath();
