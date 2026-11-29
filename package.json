@@ -1,0 +1,16 @@
+{
+  "name": "ecobox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "lint": "node tests/import-check.mjs && node tests/run.mjs",
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

@@ -54,6 +54,12 @@ export const ICONS = {
   sun: wrap(
     `<circle cx="12" cy="12" r="4"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M18.2 5.8l-1.4 1.4M7.2 16.8l-1.4 1.4"/>`,
   ),
+  maximize: wrap(
+    `<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>`,
+  ),
+  rotatePhone: wrap(
+    `<rect x="6" y="3.5" width="9" height="15" rx="1.8"/><path d="M9.5 15.8h2"/><path d="M18.5 8.5a6.5 6.5 0 0 1-1.8 9.2"/><path d="m16.2 15.4.2 2.5 2.4-.5"/>`,
+  ),
 };
 
 /** Kembalikan SVG ikon; kalau tidak ada, ikon info. */

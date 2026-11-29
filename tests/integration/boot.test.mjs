@@ -263,3 +263,21 @@ test("preset UI dasar bisa dipasang ke DOM tiruan", async () => {
   assert.equal(el.tagName, "HEADER");
   assert.ok(el.classList.contains("hud-top"));
 });
+
+test("landscape guard muncul saat portrait dan sembunyi saat landscape", async () => {
+  const doc = installDom();
+  const { LandscapeGuard } = await import("../../src/ui/landscape-guard.js");
+  const guard = new LandscapeGuard(doc.body);
+  const el = guard.mount();
+  assert.equal(el.classList.contains("is-hidden"), true, "tersembunyi di landscape 1280x720");
+
+  globalThis.window.innerWidth = 390;
+  globalThis.window.innerHeight = 844;
+  guard.sync();
+  assert.equal(el.classList.contains("is-hidden"), false, "muncul saat portrait 390x844");
+
+  globalThis.window.innerWidth = 844;
+  globalThis.window.innerHeight = 390;
+  guard.sync();
+  assert.equal(el.classList.contains("is-hidden"), true, "otomatis hilang saat diputar ke landscape");
+});

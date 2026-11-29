@@ -10,6 +10,11 @@ import { InfoPanel } from "./panels/info.js";
 import { HelpPanel } from "./panels/help.js";
 import { Toast } from "./toast.js";
 import { injectStyles } from "./styles.js";
+import {
+  LandscapeGuard,
+  enterLandscapeFullscreen,
+  exitFullscreen,
+} from "./landscape-guard.js";
 
 export class UiController {
   /**
@@ -26,6 +31,7 @@ export class UiController {
     this.infoPanel = null;
     this.helpPanel = null;
     this.toast = null;
+    this.landscapeGuard = null;
 
     this.showGrid = false;
     this.showMinimap = true;
@@ -59,6 +65,10 @@ export class UiController {
 
     this.helpPanel = new HelpPanel(root);
     this.toast = new Toast(root);
+    this.landscapeGuard = new LandscapeGuard(root, {
+      onToast: (msg, ms) => this.toast.show(msg, ms),
+    });
+    this.landscapeGuard.mount();
 
     // Klik peta kecil = pindah kamera ke area itu.
     this.minimap.canvas.addEventListener("click", (e) => {
@@ -108,6 +118,26 @@ export class UiController {
         this.showMinimap = !this.showMinimap;
         this.minimap.setVisible(this.showMinimap);
         this.toolbar.setToggle("minimap", this.showMinimap);
+        break;
+      }
+      case "fullscreen": {
+        if (typeof document !== "undefined" && document.fullscreenElement) {
+          exitFullscreen().then(() => {
+            this.toolbar.setToggle("fullscreen", false);
+          });
+        } else {
+          enterLandscapeFullscreen().then((res) => {
+            this.toolbar.setToggle("fullscreen", res.fullscreenOk);
+            this.toast.show(
+              res.orientationLocked
+                ? "Layar penuh landscape aktif"
+                : res.fullscreenOk
+                  ? "Layar penuh aktif"
+                  : "Layar penuh tidak didukung browser ini",
+              1600,
+            );
+          });
+        }
         break;
       }
       case "zoom-in":

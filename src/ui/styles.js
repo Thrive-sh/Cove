@@ -233,7 +233,7 @@ export const UI_CSS = `
 .minimap-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .minimap-title { font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #4a5a42; }
 .minimap-sub { font-size: 9.5px; color: #7b8570; font-variant-numeric: tabular-nums; }
-.minimap-canvas { display: block; border-radius: 7px; cursor: crosshair; }
+.minimap-canvas { display: block; width: 100% !important; max-width: 100%; height: auto !important; border-radius: 7px; cursor: crosshair; }
 .minimap-foot { margin-top: 6px; font-size: 9px; color: #7b8570; text-align: center; }
 
 /* ------------------------------------------------------------ Info panel */
@@ -363,7 +363,55 @@ export const UI_CSS = `
 .ecobox-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .ecobox-ui > * { pointer-events: auto; }
 .ecobox-ui .hud-top, .ecobox-ui .toolbar, .ecobox-ui .minimap, .ecobox-ui .info-card,
-.ecobox-ui .panel-backdrop, .ecobox-ui .toast-host { position: fixed; }
+.ecobox-ui .panel-backdrop, .ecobox-ui .toast-host, .ecobox-ui .rotate-overlay { position: fixed; }
+
+/* ----------------------------------------------------- Anjuran Landscape */
+.rotate-overlay {
+  position: fixed; inset: 0; z-index: 45;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(43, 58, 34, 0.96), rgba(18, 27, 13, 0.97) 75%);
+  backdrop-filter: blur(6px);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}
+.rotate-overlay.is-hidden { display: none; }
+.rotate-card {
+  width: min(360px, 100%);
+  display: grid; gap: 12px; justify-items: center; text-align: center;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #faf6e8, #efe7cf);
+  border: 1px solid #c3b78f;
+  box-shadow: 0 24px 60px rgba(10, 18, 8, 0.55);
+  color: var(--ui-ink);
+}
+.rotate-icon {
+  width: 64px; height: 64px;
+  display: grid; place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #eef3dd, #dbe4bf);
+  border: 1px solid #c4cd9f;
+  color: #45602c;
+}
+.rotate-icon svg {
+  width: 34px; height: 34px;
+  animation: rotate-nudge 2.2s ease-in-out infinite;
+}
+@keyframes rotate-nudge {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+.rotate-title { font-family: Georgia, serif; font-size: 20px; color: #253022; }
+.rotate-desc { font-size: 12.5px; line-height: 1.55; color: #4a5a42; }
+.rotate-actions { width: 100%; display: grid; gap: 8px; margin-top: 4px; }
+.rotate-actions .btn { width: 100%; padding: 11px 16px; }
+.rotate-skip {
+  border: none; background: transparent;
+  color: #6b765f; font-size: 11.5px; font-weight: 600;
+  padding: 6px; cursor: pointer; text-decoration: underline;
+}
+.rotate-skip:hover { color: #3d4b31; }
 
 /* ------------------------------------------------------- Layar kecil */
 @media (max-width: 720px) {
@@ -435,6 +483,73 @@ export const UI_CSS = `
   .minimap { width: 88px; }
   .minimap-title { font-size: 9px; }
   .tb-item { min-width: 36px; }
+}
+
+/* ------------------------------------------- Layar HP menyamping (Landscape) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hud-top {
+    height: 46px;
+    padding: max(5px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 5px max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .hud-clock { padding: 4px 10px 4px 8px; gap: 6px; }
+  .hud-clock-icon svg { width: 15px; height: 15px; }
+  .hud-clock-time { font-size: 14px; }
+  .hud-clock-phase { font-size: 9.5px; padding-left: 6px; }
+  .hud-day { padding: 4px 9px; font-size: 11px; }
+  .hud-city { font-size: 14px; letter-spacing: 0.8px; }
+
+  .hud-right { flex-direction: row; align-items: center; gap: 6px; }
+  .hud-stack { flex-direction: row; align-items: center; gap: 6px; }
+  .hud-badge { display: none; }
+  .hud-pill { min-width: 0; padding: 3px 9px 3px 6px; gap: 6px; border-radius: 10px; }
+  .hud-pill-icon { width: 24px; height: 24px; border-radius: 7px; }
+  .hud-pill-icon svg { width: 14px; height: 14px; }
+  .hud-pill-label { font-size: 8px; letter-spacing: 0.7px; }
+  .hud-pill-value { font-size: 12px; }
+
+  .toolbar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 5px 10px;
+    gap: 7px;
+    border-radius: 16px;
+    max-width: calc(100vw - max(20px, env(safe-area-inset-left) + env(safe-area-inset-right)));
+  }
+  .toolbar-time { gap: 4px; }
+  .tb-round { width: 32px; height: 32px; }
+  .tb-round svg { width: 16px; height: 16px; }
+  .tb-speed { min-width: 38px; height: 28px; font-size: 11.5px; }
+  .toolbar-divider { margin: 2px 1px; }
+  .toolbar-list { gap: 3px; }
+  .tb-item { min-width: 44px; padding: 4px 5px 3px; border-radius: 10px; gap: 1px; }
+  .tb-item .tb-icon { width: 20px; height: 20px; }
+  .tb-item .tb-icon svg { width: 18px; height: 18px; }
+  .tb-item .tb-label { font-size: 8.5px; }
+
+  .minimap {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: 110px;
+    padding: 6px;
+  }
+  .minimap-head { margin-bottom: 4px; }
+  .minimap-foot { display: none; }
+
+  .info-card {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    min-width: 180px;
+    padding: 7px 28px 7px 7px;
+  }
+  .info-swatch { width: 34px; height: 34px; }
+  .toast-host { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .panel { max-height: 88vh; padding: 14px 16px; }
+}
+@media (orientation: landscape) and (max-height: 390px) {
+  .tb-item .tb-label { display: none; }
+  .tb-item { min-width: 38px; padding: 5px; }
+  .minimap { bottom: calc(54px + env(safe-area-inset-bottom)); width: 96px; }
+  .info-card { bottom: calc(54px + env(safe-area-inset-bottom)); }
 }
 `;
 

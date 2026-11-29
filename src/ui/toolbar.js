@@ -18,6 +18,7 @@ export const TOOLBAR_ITEMS = [
   { id: "home", label: "Tengah", icon: "home", group: "cam", tooltip: "Kembali ke tengah peta" },
   { id: "new-world", label: "Dunia Baru", icon: "dice", group: "world", tooltip: "Buat bentang alam baru" },
   { id: "minimap", label: "Peta", icon: "map", group: "view", tooltip: "Tampilkan/sembunyikan peta kecil" },
+  { id: "fullscreen", label: "Layar Penuh", icon: "maximize", group: "view", tooltip: "Masuk layar penuh & kunci landscape" },
   { id: "help", label: "Bantuan", icon: "help", group: "misc", tooltip: "Cara bermain" },
 ];
 
