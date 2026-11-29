@@ -12,6 +12,7 @@
 // Istilah tinggi: satuan "piksel dunia". 0 = dasar, 60+ = bukit tinggi.
 
 import { smoothNoise } from "../render/iso.js";
+import { RNG } from "../core/rng.js";
 
 const isWaterTileType = (t) => t === "water" || t === "deepWater";
 
@@ -155,16 +156,18 @@ export class Generator {
     const stride = w + 1;
 
     // ---------------------------------------------------------------------
-    // 1. Medan dasar: fBm halus + beberapa bukit membulat.
+    // 1. Medan dasar: perbukitan berpunuk (ridged fBm) + punggungan alami.
     // ---------------------------------------------------------------------
     const bumps = [];
-    const bumpCount = 7;
+    const bumpCount = 9;
     for (let i = 0; i < bumpCount; i++) {
       bumps.push({
         x: 4 + smoothNoise(i * 2.7, 0.5, seed) * (w - 8),
         y: 4 + smoothNoise(0.5, i * 3.1, seed + 1) * (h - 8),
-        r: 6 + smoothNoise(i, i, seed + 2) * 9,
-        amp: 10 + smoothNoise(i, 9, seed + 3) * 17,
+        rx: 5.5 + smoothNoise(i, i, seed + 2) * 8.5,
+        ry: 4.5 + smoothNoise(i + 4, i, seed + 5) * 7.5,
+        ang: smoothNoise(i, 3.1, seed + 7) * Math.PI,
+        amp: 12 + smoothNoise(i, 9, seed + 3) * 20,
       });
     }
 
@@ -172,17 +175,24 @@ export class Generator {
 
     for (let j = 0; j <= h; j++) {
       for (let i = 0; i <= w; i++) {
-        // fBm: 3 oktaf noise halus, amplitudo kecil supaya tidak bergerigi.
-        let n = 0;
-        n += smoothNoise(i * 0.045, j * 0.045, seed + 11) * 1.0;
-        n += smoothNoise(i * 0.1, j * 0.1, seed + 12) * 0.38;
-        n += smoothNoise(i * 0.22, j * 0.22, seed + 13) * 0.12;
-        let height = n * 12;
+        // fBm + ridged noise agar bukit punya punggungan tegas, bukan gundukan bulat rata.
+        const n0 = smoothNoise(i * 0.048, j * 0.048, seed + 11);
+        const n1 = smoothNoise(i * 0.105, j * 0.105, seed + 12);
+        const n2 = smoothNoise(i * 0.22, j * 0.22, seed + 13);
+        const ridgeRaw = 1 - Math.abs(smoothNoise(i * 0.065 + 17, j * 0.065 + 9, seed + 19) * 2 - 1);
+        const ridge = ridgeRaw * ridgeRaw;
+        let height = (n0 * 0.92 + n1 * 0.36 + n2 * 0.12) * 11.5 + ridge * 10.5;
 
-        // Bukit membulat tambahan.
+        // Bukit elips memanjang membentuk punggungan & pelana alami.
         for (const b of bumps) {
-          const d2 = (i - b.x) ** 2 + (j - b.y) ** 2;
-          height += b.amp * Math.exp(-d2 / (2 * b.r * b.r));
+          const dx = i - b.x;
+          const dy = j - b.y;
+          const ca = Math.cos(b.ang);
+          const sa = Math.sin(b.ang);
+          const rx = (dx * ca + dy * sa) / b.rx;
+          const ry = (-dx * sa + dy * ca) / b.ry;
+          const d2 = rx * rx + ry * ry;
+          height += b.amp * Math.exp(-d2 * 0.52);
         }
 
         // Tepi peta diturunkan perlahan supaya terlihat seperti padang terbuka.
@@ -197,13 +207,14 @@ export class Generator {
     }
 
     // Danau selalu berjarak dari tepi (supaya tidak terpotong pengangkatan
-    // tepi peta) dan ukurannya menyesuaikan peta kecil.
-    // Peta kecil butuh danau yang relatif lebih besar supaya tetap terlihat
-    // sebagai danau (bukan genangan sepetak).
+    // tepi peta), posisinya diturunkan dari seed, dan ukurannya menyesuaikan peta kecil.
+    const prng = new RNG(((seed ^ 0x9e3779b9) >>> 0) || 1);
     const lakeR = Math.min(w, h) * (w < 40 ? 0.165 : 0.132);
+    const cxTarget = w * (0.35 + prng.next() * 0.22);
+    const cyTarget = h * (0.34 + prng.next() * 0.22);
     const lake = {
-      cx: Math.max(lakeR * 2.4, Math.min(w - lakeR * 2.4, w * 0.32)),
-      cy: Math.max(lakeR * 2.4, Math.min(h - lakeR * 2.4, h * 0.34)),
+      cx: Math.max(lakeR * 2.4, Math.min(w - lakeR * 2.4, cxTarget)),
+      cy: Math.max(lakeR * 2.4, Math.min(h - lakeR * 2.4, cyTarget)),
       r: lakeR,
     };
 
@@ -414,9 +425,17 @@ export class Generator {
     // ---------------------------------------------------------------------
     // 7. Baru sekarang tentukan tipe tanah dari heightmap final.
     // ---------------------------------------------------------------------
+    let maxRelH = 1;
+    for (let k = 0; k < heights.length; k++) {
+      const rh = heights[k] - wl;
+      if (rh > maxRelH) maxRelH = rh;
+    }
+    const mountCut = Math.max(22, maxRelH * 0.72);
+
     for (let x = 0; x < w; x++) {
       for (let y = 0; y < h; y++) {
         const avg = tileAvgHeight(grid, x, y);
+        const rel = avg - wl;
         const edge = Math.min(x, y, w - 1 - x, h - 1 - y);
         // Air hanya di danau (dekat pusat) atau alur sungai, bukan di mana pun
         // yang kebetulan rendah. Model "level air per-cekungan".
@@ -428,26 +447,44 @@ export class Generator {
           tile = avg < wl - 3 ? "deepWater" : "water";
         } else if (edge <= 0) {
           tile = "sand";
-        } else if (smoothNoise(x * 0.13, y * 0.13, seed + 21) > 0.6 && edge > 3) {
+        } else if (rel > mountCut && edge > 4 && smoothNoise(x * 0.25, y * 0.25, seed + 31) > 0.34) {
+          tile = "mountain";
+        } else if (smoothNoise(x * 0.13, y * 0.13, seed + 21) > 0.58 && edge > 3) {
           tile = "forest";
         }
         grid.setTile(x, y, tile);
-        grid.setElevation(x, y, Math.min(4, Math.round((avg - wl) / 12)));
+        grid.setElevation(x, y, Math.min(4, Math.round(rel / 12)));
       }
     }
 
-    // Pasir di tepi perairan (satu lapis) supaya garis pantai rapi.
+    // Pasir di tepi perairan (1-2 lapis organik mengikuti landai pantai) supaya garis pantai alami.
     const wetNeighbors = [];
     for (let x = 0; x < w; x++) {
       for (let y = 0; y < h; y++) {
         const tile = grid.getTile(x, y);
         if (tile !== "grass" && tile !== "forest") continue;
-        const near =
+        const near1 =
           isWaterTileType(grid.getTile(x + 1, y)) ||
           isWaterTileType(grid.getTile(x - 1, y)) ||
           isWaterTileType(grid.getTile(x, y + 1)) ||
           isWaterTileType(grid.getTile(x, y - 1));
-        if (near) wetNeighbors.push([x, y]);
+        if (near1) {
+          wetNeighbors.push([x, y]);
+          continue;
+        }
+        const rel = tileAvgHeight(grid, x, y) - wl;
+        if (rel < 2.1 && smoothNoise(x * 0.22, y * 0.22, seed + 53) > 0.54) {
+          const near2 =
+            isWaterTileType(grid.getTile(x + 2, y)) ||
+            isWaterTileType(grid.getTile(x - 2, y)) ||
+            isWaterTileType(grid.getTile(x, y + 2)) ||
+            isWaterTileType(grid.getTile(x, y - 2)) ||
+            isWaterTileType(grid.getTile(x + 1, y + 1)) ||
+            isWaterTileType(grid.getTile(x - 1, y - 1)) ||
+            isWaterTileType(grid.getTile(x + 1, y - 1)) ||
+            isWaterTileType(grid.getTile(x - 1, y + 1));
+          if (near2) wetNeighbors.push([x, y]);
+        }
       }
     }
     for (const [x, y] of wetNeighbors) grid.setTile(x, y, "sand");
@@ -468,8 +505,28 @@ export class Generator {
     return grid;
   }
 
+  /** Hitung sebaran tipe ubin yang dihasilkan pada grid. */
+  static summarize(grid) {
+    const counts = {
+      grass: 0,
+      forest: 0,
+      sand: 0,
+      water: 0,
+      deepWater: 0,
+      mountain: 0,
+      other: 0,
+    };
+    grid.forEachTile((tile) => {
+      if (Object.prototype.hasOwnProperty.call(counts, tile)) counts[tile]++;
+      else counts.other++;
+    });
+    return counts;
+  }
+
   /** Alias lama (kompatibilitas pemanggil sebelumnya). */
   static newWorld(grid, opts) {
     return Generator.generate(grid, opts);
   }
 }
+
+export const ProceduralTerrainGenerator = Generator;

@@ -710,37 +710,43 @@ export function rasterizeTerrainRect(surface, out, width, height, worldX0, world
         const d = wy - wyBot;
         const tSlab = d / slabDepth;
         const lat = isEastSlab ? tyBot : txBot;
-        const nXi = Math.floor(lat * 0.6 + 3.1) & 255;
-        const nYi = (Math.floor(d * 0.08) & 255) << 8;
-        const ds = d + (noiseLut[nYi | nXi] - 0.5) * 2.8;
-        const gXi = Math.floor(lat * 5.2) & 255;
-        const gYi = (Math.floor(d * 1.4) & 255) << 8;
-        const grain = (grainLut[gYi | gXi] - 0.5) * 28;
+        const nXi = Math.floor(lat * 0.7 + 3.1) & 255;
+        const nYi = (Math.floor(d * 0.1) & 255) << 8;
+        const ds = d + (noiseLut[nYi | nXi] - 0.5) * 3.0;
+        const gXi = Math.floor(lat * 5.6) & 255;
+        const gYi = (Math.floor(d * 1.5) & 255) << 8;
+        const grain = (grainLut[gYi | gXi] - 0.5) * 30;
+        const bXi = Math.floor(lat * 1.9) & 255;
+        const bYi = (Math.floor(ds * 1.25) & 255) << 8;
+        const strata = (fbmLut[bYi | bXi] - 0.5) * 28;
 
         let sr, sg, sb;
-        if (ds < 3.6) {
-          const gm = 1 - (ds < 0 ? 0 : ds > 3.6 ? 1 : ds / 3.6);
-          sr = 84 + gm * 22 + grain * 0.35;
-          sg = 104 + gm * 30 + grain * 0.35;
-          sb = 48 + gm * 8 + grain * 0.2;
-        } else if (ds < 10.0) {
-          sr = 92 + grain * 0.55;
-          sg = 72 + grain * 0.45;
-          sb = 48 + grain * 0.35;
-        } else if (ds < 20.5) {
-          const bXi = Math.floor(lat * 1.8) & 255;
-          const bYi = (Math.floor(ds * 1.1) & 255) << 8;
-          const band = (fbmLut[bYi | bXi] - 0.5) * 26;
-          sr = 128 + band + grain * 0.5;
-          sg = 102 + band * 0.8 + grain * 0.42;
-          sb = 72 + band * 0.55 + grain * 0.32;
+        if (ds < 3.2) {
+          // Bibir rumput menjuntai + akar halus
+          const gm = 1 - (ds < 0 ? 0 : ds > 3.2 ? 1 : ds / 3.2);
+          sr = 78 + gm * 28 + grain * 0.35;
+          sg = 100 + gm * 34 + grain * 0.35;
+          sb = 44 + gm * 10 + grain * 0.2;
+        } else if (ds < 8.6) {
+          // Lapisan humus & tanah gembur gelap
+          sr = 88 + strata * 0.3 + grain * 0.55;
+          sg = 64 + strata * 0.22 + grain * 0.45;
+          sb = 42 + strata * 0.16 + grain * 0.34;
+        } else if (ds < 16.5) {
+          // Lapisan tanah liat & sedimen hangat
+          sr = 128 + strata * 0.9 + grain * 0.48;
+          sg = 96 + strata * 0.65 + grain * 0.4;
+          sb = 66 + strata * 0.42 + grain * 0.3;
         } else {
-          sr = 96 + grain * 0.6;
-          sg = 90 + grain * 0.55;
-          sb = 79 + grain * 0.45;
+          // Batuan dasar berlapis (slate/limestone)
+          const crack = Math.sin(ds * 1.5 + strata * 0.12) * 7;
+          sr = 96 + strata * 0.55 + crack + grain * 0.58;
+          sg = 92 + strata * 0.52 + crack + grain * 0.54;
+          sb = 82 + strata * 0.45 + crack * 0.8 + grain * 0.45;
         }
 
-        const k = (isEastSlab ? 0.74 : 0.94) * (1 - tSlab * 0.28);
+        const overhangShadow = ds < 5.5 && ds >= 2.6 ? 0.86 : 1.0;
+        const k = (isEastSlab ? 0.72 : 0.95) * overhangShadow * (1 - tSlab * 0.3);
         const rr = sr * k;
         const gg = sg * k;
         const bb = sb * k;
@@ -879,82 +885,94 @@ export function rasterizeTerrainRect(surface, out, width, height, worldX0, world
 
       const slopeSq = dhdx * dhdx + dhdy * dhdy;
 
-      // --- A) Padang rumput alami
+      // --- A) Padang rumput & tanah alami berlapis
       const elevNorm = elev <= 0 ? 0 : elev >= 36 ? 1 : elev * 0.02778;
-      const lush = nMacro * 0.68 + (1 - elevNorm) * 0.32;
-      const micro = (nGrain - 0.5) * 18 + (nBlade - 0.5) * 14;
-      const clump = (nMid - 0.5) * 22;
-      let r = 132 - lush * 32 + clump * 0.85 + micro * 0.72;
-      let g = 158 - lush * 16 + clump * 1.0 + micro * 0.96;
-      let b = 74 - lush * 13 + clump * 0.45 + micro * 0.42;
+      const lush = nMacro * 0.64 + (1 - elevNorm) * 0.36;
+      const micro = (nGrain - 0.5) * 20 + (nBlade - 0.5) * 16;
+      const clump = (nMid - 0.5) * 26;
+      let r = 122 - lush * 32 + clump * 0.85 + micro * 0.78;
+      let g = 154 - lush * 16 + clump * 1.05 + micro * 1.02;
+      let b = 66 - lush * 12 + clump * 0.42 + micro * 0.42;
 
-      if (elev > 5 && nMacro > 0.58 && bForest < 0.8) {
-        const dryPatch = smoothstep(0.58, 0.86, nMacro) * smoothstep(5, 20, elev) * (1 - bForest);
-        r += (166 - r) * dryPatch * 0.45;
-        g += (156 - g) * dryPatch * 0.38;
-        b += (92 - b) * dryPatch * 0.38;
+      // Bercak tanah humus subur / tanah cokelat alami di padang & kaki bukit
+      if (nMid < 0.37 && bForest < 0.68 && bSand < 0.25) {
+        const loam = smoothstep(0.37, 0.14, nMid) * 0.54;
+        const soilPebble = nGrain > 0.86 ? -14 : 0;
+        r += (118 + micro * 0.85 + soilPebble - r) * loam;
+        g += (94 + micro * 0.68 + soilPebble * 0.8 - g) * loam;
+        b += (60 + micro * 0.45 + soilPebble * 0.6 - b) * loam;
+      }
+
+      if (elev > 6 && nMacro > 0.56 && bForest < 0.8) {
+        const dryPatch = smoothstep(0.56, 0.86, nMacro) * smoothstep(6, 22, elev) * (1 - bForest);
+        r += (166 - r) * dryPatch * 0.48;
+        g += (154 - g) * dryPatch * 0.38;
+        b += (88 - b) * dryPatch * 0.38;
       }
 
       if (nBlade > 0.85 && nMid > 0.56 && bForest < 0.35 && bSand < 0.2) {
         const fl = (nBlade - 0.85) * 4.5;
-        r += (216 - r) * fl * 0.36;
-        g += (212 - g) * fl * 0.34;
-        b += (142 - b) * fl * 0.28;
+        r += (224 - r) * fl * 0.38;
+        g += (216 - g) * fl * 0.36;
+        b += (144 - b) * fl * 0.30;
       }
 
-      // --- B) Lantai hutan berlumut
+      // --- B) Lantai hutan berlumut, tanah gelap & serasah daun hangat
       if (bForest > 0.01) {
         const fw = smoothstep(0.05, 0.82, bForest);
-        const moss = smoothstep(0.45, 0.82, nMid);
-        const fr = 64 + moss * 14 + micro * 0.62;
-        const fg = 100 - moss * 8 + micro * 0.80;
-        const fb = 45 + moss * 3 + micro * 0.35;
+        const moss = smoothstep(0.42, 0.82, nMid);
+        const litter = smoothstep(0.42, 0.16, nMid) * 0.70;
+        const fr = 56 + moss * 14 + litter * 42 + micro * 0.72;
+        const fg = 92 - moss * 8 - litter * 16 + micro * 0.82;
+        const fb = 38 + moss * 3 - litter * 6 + micro * 0.38;
         r += (fr - r) * fw;
         g += (fg - g) * fw;
         b += (fb - b) * fw;
       }
 
-      // --- C) Lereng curam & bebatuan gunung
-      let rockW = bMount > 0.12 ? smoothstep(0.12, 0.78, bMount) : 0;
+      // --- C) Lereng bukit curam, tanah tersingkap & bebatuan gunung berlapis
+      let rockW = bMount > 0.10 ? smoothstep(0.10, 0.74, bMount) : 0;
       let steepSoil = 0;
-      if (slopeSq > 7.29) { // slope > 2.7
+      if (slopeSq > 6.25) { // slope > 2.5
         const slope = Math.sqrt(slopeSq);
-        steepSoil = smoothstep(2.7, 5.8, slope) * 0.48;
-        if (slope > 4.3) {
-          rockW = clamp(rockW + smoothstep(4.3, 7.6, slope) * 0.62, 0, 1);
+        steepSoil = smoothstep(2.5, 5.4, slope) * 0.54;
+        if (slope > 3.8) {
+          rockW = clamp(rockW + smoothstep(3.8, 7.0, slope) * 0.68, 0, 1);
         }
-        if (steepSoil > 0.01 && rockW < 0.8) {
-          r += (124 + micro * 0.75 - r) * steepSoil * 0.6;
-          g += (108 + micro * 0.68 - g) * steepSoil * 0.6;
-          b += (78 + micro * 0.5 - b) * steepSoil * 0.6;
+        if (steepSoil > 0.01 && rockW < 0.85) {
+          r += (120 + micro * 0.85 - r) * steepSoil * 0.66;
+          g += (98 + micro * 0.72 - g) * steepSoil * 0.66;
+          b += (68 + micro * 0.52 - b) * steepSoil * 0.66;
         }
       }
       if (rockW > 0.01) {
-        const rk = 134 + (nMid - 0.5) * 18 + micro * 1.05;
-        r += (rk + 4 - r) * rockW;
+        const strata = Math.sin(elev * 0.62 + nMacro * 3.4) * 9;
+        const rk = 130 + strata + (nMid - 0.5) * 20 + micro * 1.1;
+        r += (rk + 5 - r) * rockW;
         g += (rk + 1 - g) * rockW;
-        b += (rk - 6 - b) * rockW;
+        b += (rk - 7 - b) * rockW;
       }
 
-      // --- D) Pasir pantai & pasir basah dekat perairan
-      let sandW = bSand > 0.12 ? smoothstep(0.12, 0.76, bSand) : 0;
-      if (wm > 0.1 && elev < 2.9) {
-        const nearShoreSand = smoothstep(2.5, -0.1, elev + (nMid - 0.5) * 0.75) * smoothstep(0.1, 0.55, wm) * 0.94;
+      // --- D) Pasir pantai, kerikil halus & tanah basah dekat perairan
+      let sandW = bSand > 0.10 ? smoothstep(0.10, 0.74, bSand) : 0;
+      if (wm > 0.1 && elev < 3.0) {
+        const nearShoreSand = smoothstep(2.6, -0.1, elev + (nMid - 0.5) * 0.75) * smoothstep(0.1, 0.55, wm) * 0.94;
         if (nearShoreSand > sandW) sandW = nearShoreSand;
       }
       if (sandW > 0.01) {
-        const sr = 208 + micro * 0.68 + clump * 0.36;
-        const sg = 191 + micro * 0.62 + clump * 0.32;
-        const sb = 142 + micro * 0.48 + clump * 0.25;
+        const pebble = nGrain > 0.88 ? -16 : 0;
+        const sr = 210 + micro * 0.65 + clump * 0.36 + pebble;
+        const sg = 192 + micro * 0.60 + clump * 0.32 + pebble;
+        const sb = 142 + micro * 0.46 + clump * 0.25 + pebble * 0.8;
         r += (sr - r) * sandW;
         g += (sg - g) * sandW;
         b += (sb - b) * sandW;
       }
 
-      if (wm > 0.14 && elev < 1.35) {
-        const wetness = smoothstep(1.35, -0.05, elev + (nGrain - 0.5) * 0.24) * smoothstep(0.14, 0.45, wm);
-        const wMul = 1 - wetness * 0.27;
-        r *= wMul; g *= wMul; b *= wMul;
+      if (wm > 0.14 && elev < 1.4) {
+        const wetness = smoothstep(1.4, -0.05, elev + (nGrain - 0.5) * 0.24) * smoothstep(0.14, 0.45, wm);
+        const wMul = 1 - wetness * 0.31;
+        r *= wMul; g *= wMul * 0.98; b *= wMul * 0.95;
       }
 
       if (fireField) {
@@ -968,24 +986,25 @@ export function rasterizeTerrainRect(surface, out, width, height, worldX0, world
       }
 
       // ---------------------------------------------------------------
-      // 4) Pencahayaan matahari + langit hemisfer + micro-bump
+      // 4) Pencahayaan matahari + langit hemisfer + pahatan bukit 3D
       // ---------------------------------------------------------------
-      const bump = 0.10 + rockW * 0.15 + steepSoil * 0.06;
-      const nx = -dhdx * 0.24 + (nBlade - 0.5) * bump;
-      const ny = -dhdy * 0.24 + (nGrain - 0.5) * bump;
+      const bump = 0.11 + rockW * 0.18 + steepSoil * 0.08;
+      const nx = -dhdx * 0.28 + (nBlade - 0.5) * bump;
+      const ny = -dhdy * 0.28 + (nGrain - 0.5) * bump;
       const invNLen = 1 / Math.sqrt(nx * nx + ny * ny + 1.0);
       const nz = invNLen;
 
       let ndotl = (nx * sunX + ny * sunY + sunZ) * invNLen;
       if (ndotl < 0) ndotl = 0; else if (ndotl > 1) ndotl = 1;
-      const direct = ndotl * castShadow * 0.88;
-      const skyFill = (0.37 + 0.17 * nz) * ao;
-      let lr = r * (skyFill * 0.79 + direct * 1.13);
-      let lg = g * (skyFill * 0.89 + direct * 1.06);
-      let lb = b * (skyFill * 1.04 + direct * 0.93);
+      const crestLift = 1 + elevNorm * 0.08 * ndotl;
+      const direct = ndotl * castShadow * 0.96 * crestLift;
+      const skyFill = (0.34 + 0.16 * nz) * ao;
+      let lr = r * (skyFill * 0.76 + direct * 1.16);
+      let lg = g * (skyFill * 0.88 + direct * 1.07);
+      let lb = b * (skyFill * 1.06 + direct * 0.91);
 
       // ---------------------------------------------------------------
-      // 5) Permukaan air jernih berlapis kedalaman Beer-Lambert
+      // 5) Permukaan air jernih berlapis kedalaman Beer-Lambert + dasar kerikil
       // ---------------------------------------------------------------
       if (wm > 0.12 && elev < 0.35) {
         const depth = -elev + (nMid - 0.5) * 0.22 + (nGrain - 0.5) * 0.08;
@@ -994,30 +1013,35 @@ export function rasterizeTerrainRect(surface, out, width, height, worldX0, world
           if (waterEdge > 0.004) {
             const dPos = depth > 0 ? depth : 0;
             const dSq = dPos * dPos;
-            const tr = 1 / (1 + dPos * 0.62 + dSq * 0.18);
-            const tg = 1 / (1 + dPos * 0.23 + dSq * 0.035);
-            const tb = 1 / (1 + dPos * 0.13 + dSq * 0.018);
+            const tr = 1 / (1 + dPos * 0.66 + dSq * 0.20);
+            const tg = 1 / (1 + dPos * 0.22 + dSq * 0.032);
+            const tb = 1 / (1 + dPos * 0.12 + dSq * 0.016);
 
-            const deepT = smoothstep(0.5, 6.8, dPos);
-            const scatR = 42 - deepT * 24;
-            const scatG = 136 - deepT * 62;
-            const scatB = 152 - deepT * 42;
+            // Kaustik halus statis di dasar dangkal agar air tampak sebening kaca
+            const caustic = dPos < 2.2
+              ? smoothstep(0.58, 0.86, nMid) * (1 - dPos / 2.2) * 18
+              : 0;
 
-            const wRipple = (nMid - 0.5) * 5 + (nBlade - 0.5) * 3;
-            const skyRefl = 0.15 + deepT * 0.10;
+            const deepT = smoothstep(0.45, 6.4, dPos);
+            const scatR = 38 - deepT * 24;
+            const scatG = 138 - deepT * 66;
+            const scatB = 156 - deepT * 44;
+
+            const wRipple = (nMid - 0.5) * 6 + (nBlade - 0.5) * 3.5;
+            const skyRefl = 0.14 + deepT * 0.13;
             const invRefl = 1 - skyRefl;
-            let wr = ((lr * 0.86 + 10) * tr + scatR * (1 - tr) + wRipple * 0.35) * invRefl + 156 * skyRefl;
-            let wg = ((lg * 0.94 + 10) * tg + scatG * (1 - tg) + wRipple * 0.60) * invRefl + 206 * skyRefl;
-            let wb = ((lb * 0.92 + 6) * tb + scatB * (1 - tb) + wRipple * 0.80) * invRefl + 228 * skyRefl;
+            let wr = ((lr * 0.88 + 10 + caustic) * tr + scatR * (1 - tr) + wRipple * 0.35) * invRefl + 158 * skyRefl;
+            let wg = ((lg * 0.96 + 12 + caustic) * tg + scatG * (1 - tg) + wRipple * 0.60) * invRefl + 208 * skyRefl;
+            let wb = ((lb * 0.94 + 8 + caustic * 0.8) * tb + scatB * (1 - tb) + wRipple * 0.80) * invRefl + 232 * skyRefl;
 
-            const wShade = 0.85 + 0.15 * castShadow;
+            const wShade = 0.84 + 0.16 * castShadow;
             wr *= wShade; wg *= wShade; wb *= wShade;
 
-            if (dPos < 0.32) {
-              const foam = smoothstep(0.32, 0.03, dPos) * smoothstep(0.0, 0.09, dPos) * 0.28 * smoothstep(0.32, 0.74, nMid);
-              wr += (240 - wr) * foam;
-              wg += (250 - wg) * foam;
-              wb += (252 - wb) * foam;
+            if (dPos < 0.34) {
+              const foam = smoothstep(0.34, 0.03, dPos) * smoothstep(0.0, 0.09, dPos) * 0.32 * smoothstep(0.30, 0.72, nMid);
+              wr += (244 - wr) * foam;
+              wg += (252 - wg) * foam;
+              wb += (254 - wb) * foam;
             }
 
             lr += (wr - lr) * waterEdge;

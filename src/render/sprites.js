@@ -1,53 +1,56 @@
 // src/render/sprites.js
-// Palet alami realistis untuk properti alam (pohon berdaun lebar, pinus,
+// Palet alami realistis untuk properti alam (pohon berdaun lebar, pinus/cemara,
 // semak berbunga, dan batu berlumut). Semua digambar sebagai vektor & atlas
-// Canvas — tidak ada emoji.
+// Canvas resolusi tinggi — tanpa emoji.
 
 export const TREE_STYLES = {
   broadleaf: {
-    trunk: "#594330",
-    trunkLight: "#765c43",
-    trunkDark: "#3c2c1e",
-    shadow: "rgba(22, 38, 18, 0.24)",
+    trunk: "#5c432e",
+    trunkLight: "#7e6145",
+    trunkDark: "#382719",
+    barkFurrow: "rgba(32, 20, 12, 0.42)",
+    shadow: "rgba(20, 34, 16, 0.26)",
     // 5 tingkat warna: bayangan dalam -> teduh -> tengah -> sinar -> kilau puncak
-    leaves: ["#243d20", "#355828", "#4d7833", "#6e9842", "#96b858"],
+    leaves: ["#20381b", "#315324", "#4b7630", "#6f9a40", "#9bc05a"],
     variants: [
-      ["#243d20", "#355828", "#4d7833", "#6e9842", "#96b858"], // hijau zamrud rimba
-      ["#2b4422", "#41632c", "#5b8438", "#7da348", "#a4c05e"], // hijau padang cerah
-      ["#2d4220", "#465e2a", "#637c34", "#889a44", "#b0b85c"], // zaitun hangat alami
-      ["#1f3822", "#2e512c", "#426d35", "#608c42", "#86ad56"], // rimba teduh dalam
+      ["#20381b", "#315324", "#4b7630", "#6f9a40", "#9bc05a"], // hijau zamrud rimba
+      ["#27401e", "#3d6028", "#588234", "#7da546", "#a8c75f"], // hijau padang cerah
+      ["#2a3e1c", "#425b27", "#607932", "#859b43", "#b2be5e"], // zaitun hangat alami
+      ["#1b331e", "#2b4d28", "#3f6a32", "#5d8a3f", "#87b055"], // rimba teduh dalam
     ],
   },
   pine: {
-    trunk: "#4f3a28",
-    trunkLight: "#6b523b",
-    trunkDark: "#342518",
-    shadow: "rgba(20, 34, 18, 0.24)",
-    leaves: ["#1c331d", "#284826", "#37602e", "#4e7c3a", "#6f9c4b"],
+    trunk: "#513926",
+    trunkLight: "#70533b",
+    trunkDark: "#312115",
+    barkFurrow: "rgba(28, 18, 10, 0.45)",
+    shadow: "rgba(18, 30, 16, 0.26)",
+    leaves: ["#172e19", "#244322", "#345d2b", "#4c7b38", "#709d4a"],
     variants: [
-      ["#1c331d", "#284826", "#37602e", "#4e7c3a", "#6f9c4b"], // cemara dalam
-      ["#203824", "#2e4f31", "#3e693c", "#56854a", "#77a35a"], // pinus kebiruan sejuk
-      ["#23391c", "#345225", "#466d2e", "#618a3c", "#83a84f"], // pinus hangat
-      ["#192e1a", "#244123", "#33582c", "#487236", "#668f46"], // cemara tua
+      ["#172e19", "#244322", "#345d2b", "#4c7b38", "#709d4a"], // cemara dalam
+      ["#1b3320", "#294a2d", "#3a6539", "#548348", "#78a45b"], // pinus kebiruan sejuk
+      ["#1f3519", "#304e22", "#436a2c", "#5f883a", "#83aa4e"], // pinus hangat
+      ["#152917", "#213c20", "#2f5429", "#466f34", "#669045"], // cemara tua
     ],
   },
   bush: {
-    trunk: "#4a3a26",
-    shadow: "rgba(22, 38, 18, 0.18)",
-    leaves: ["#2e4c23", "#446b2f", "#5e893c", "#82ab4e"],
-    flowers: ["#f7f3de", "#f4d97a", "#d9c6e8"],
+    trunk: "#4a3824",
+    shadow: "rgba(20, 34, 16, 0.20)",
+    leaves: ["#29461e", "#3f662b", "#5b8639", "#83ad4e"],
+    flowers: ["#fbf6e2", "#f6da78", "#dfc8f0", "#f4b4be"],
   },
 };
 
 export const ROCK_STYLE = {
-  base: "#8a877d",
-  light: "#aea99c",
-  highlight: "#c9c4b6",
-  dark: "#605e56",
-  crevice: "rgba(38, 35, 29, 0.42)",
-  moss: "#5c7d38",
-  mossLight: "#7fa04b",
-  shadow: "rgba(26, 32, 22, 0.22)",
+  base: "#868277",
+  light: "#aba698",
+  highlight: "#cbc6b7",
+  dark: "#5c5950",
+  crevice: "rgba(34, 31, 26, 0.48)",
+  strata: "rgba(64, 60, 52, 0.34)",
+  moss: "#577833",
+  mossLight: "#7da048",
+  shadow: "rgba(24, 30, 20, 0.24)",
 };
 
 /** Jenis properti yang bisa muncul di sebuah ubin. */

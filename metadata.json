@@ -1,0 +1,8 @@
+{
+  "name": "EcoBox",
+  "description": "EcoBox: sandbox ekosistem isometrik. Jelajahi bentang alam, kelola ekosistem, hewan, dan peradaban.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "permissions": []
+}

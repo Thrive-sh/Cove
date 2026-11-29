@@ -71,27 +71,58 @@ export function goldenHourAt(hours) {
   return Math.max(dawn, dusk);
 }
 
-// Stamp awan lunak ringan (96x56 — sangat halus saat diperbesar, bandwidth 3x lebih kecil)
-function buildPuffCanvas(seed, dark) {
+// Stamp awan kumulus volumetris (220x120) dengan puncak cerah & perut kelabu-biru lembut
+function buildPuffCanvas(seed, mode = "day") {
   if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-  const w = 96;
-  const h = 56;
+  const w = 220;
+  const h = 120;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
   const g = canvas.getContext("2d");
   if (!g) return null;
 
-  const puffs = [
-    { x: 0.50, y: 0.52, rx: 0.34, ry: 0.30, a: 0.55 },
-    { x: 0.32, y: 0.54, rx: 0.25, ry: 0.24, a: 0.48 },
-    { x: 0.68, y: 0.50, rx: 0.26, ry: 0.25, a: 0.48 },
-    { x: 0.44 + (seed - 1) * 0.05, y: 0.38, rx: 0.24, ry: 0.24, a: 0.42 },
-    { x: 0.58 - (seed - 1) * 0.04, y: 0.62, rx: 0.23, ry: 0.20, a: 0.38 },
-  ];
+  const isShadow = mode === "shadow";
+  const isGold = mode === "gold";
+  const shift = (seed - 1) * 0.055;
 
-  const col = dark ? "18, 36, 48" : "255, 253, 248";
-  for (const p of puffs) {
+  if (isShadow) {
+    const shadowPuffs = [
+      { x: 0.50, y: 0.54, rx: 0.34, ry: 0.28, a: 0.48 },
+      { x: 0.30, y: 0.56, rx: 0.24, ry: 0.22, a: 0.40 },
+      { x: 0.70, y: 0.52, rx: 0.25, ry: 0.23, a: 0.40 },
+      { x: 0.42 + shift, y: 0.40, rx: 0.22, ry: 0.20, a: 0.34 },
+      { x: 0.60 - shift, y: 0.62, rx: 0.22, ry: 0.18, a: 0.32 },
+    ];
+    for (const p of shadowPuffs) {
+      const cx = p.x * w;
+      const cy = p.y * h;
+      const rx = p.rx * w;
+      const ry = p.ry * h;
+      g.save();
+      g.translate(cx, cy);
+      g.scale(1, ry / rx);
+      const grad = g.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+      grad.addColorStop(0, `rgba(14, 28, 42, ${p.a})`);
+      grad.addColorStop(0.55, `rgba(14, 28, 42, ${(p.a * 0.44).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(14, 28, 42, 0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, rx, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    return canvas;
+  }
+
+  // 1) Alas kondensasi awan yang lebih datar & bernuansa biru-kelabu sejuk
+  const baseCol = isGold ? "178, 134, 132" : "148, 172, 198";
+  const underPuffs = [
+    { x: 0.50, y: 0.66, rx: 0.36, ry: 0.17, a: 0.56 },
+    { x: 0.30, y: 0.67, rx: 0.24, ry: 0.15, a: 0.48 },
+    { x: 0.71, y: 0.65, rx: 0.24, ry: 0.15, a: 0.48 },
+  ];
+  for (const p of underPuffs) {
     const cx = p.x * w;
     const cy = p.y * h;
     const rx = p.rx * w;
@@ -99,10 +130,41 @@ function buildPuffCanvas(seed, dark) {
     g.save();
     g.translate(cx, cy);
     g.scale(1, ry / rx);
-    const grad = g.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-    grad.addColorStop(0, `rgba(${col}, ${p.a})`);
-    grad.addColorStop(0.55, `rgba(${col}, ${(p.a * 0.45).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(${col}, 0)`);
+    const grad = g.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+    grad.addColorStop(0, `rgba(${baseCol}, ${p.a})`);
+    grad.addColorStop(0.62, `rgba(${baseCol}, ${(p.a * 0.42).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${baseCol}, 0)`);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(0, 0, rx, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // 2) Kubah kumulus mengembang di tengah & atas yang tertimpa sinar matahari
+  const topCol = isGold ? "255, 232, 198" : "255, 253, 249";
+  const rimCol = isGold ? "255, 212, 166" : "242, 247, 252";
+  const domePuffs = [
+    { x: 0.50 + shift * 0.5, y: 0.50, rx: 0.29, ry: 0.24, a: 0.72, col: rimCol },
+    { x: 0.33, y: 0.54, rx: 0.21, ry: 0.19, a: 0.64, col: rimCol },
+    { x: 0.68, y: 0.53, rx: 0.21, ry: 0.19, a: 0.64, col: rimCol },
+    { x: 0.44 + shift, y: 0.36, rx: 0.21, ry: 0.21, a: 0.78, col: topCol },
+    { x: 0.59 - shift * 0.6, y: 0.41, rx: 0.17, ry: 0.17, a: 0.74, col: topCol },
+    { x: 0.26, y: 0.56, rx: 0.14, ry: 0.13, a: 0.52, col: topCol },
+    { x: 0.76, y: 0.56, rx: 0.13, ry: 0.12, a: 0.48, col: topCol },
+  ];
+  for (const p of domePuffs) {
+    const cx = p.x * w;
+    const cy = p.y * h;
+    const rx = p.rx * w;
+    const ry = p.ry * h;
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, ry / rx);
+    const grad = g.createRadialGradient(-rx * 0.12, -rx * 0.12, rx * 0.08, 0, 0, rx);
+    grad.addColorStop(0, `rgba(${p.col}, ${p.a})`);
+    grad.addColorStop(0.56, `rgba(${p.col}, ${(p.a * 0.55).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${p.col}, 0)`);
     g.fillStyle = grad;
     g.beginPath();
     g.arc(0, 0, rx, 0, Math.PI * 2);
@@ -119,18 +181,18 @@ const STARS = Array.from({ length: 42 }, (_, i) => {
   return { x: a, y: b * 0.56, r: 0.7 + c * 1.1, phase: c * Math.PI * 2 };
 });
 
-const CLOUD_SLOTS = Array.from({ length: 12 }, (_, i) => {
+const CLOUD_SLOTS = Array.from({ length: 14 }, (_, i) => {
   const r1 = (((i + 3) * 1597334677) >>> 0) / 4294967296;
   const r2 = (((i + 11) * 3812015801) >>> 0) / 4294967296;
   const r3 = (((i + 29) * 2971215073) >>> 0) / 4294967296;
   return {
     u: r1,
     v: r2,
-    worldW: 320 + r3 * 360,
-    worldH: 185 + r3 * 200,
+    worldW: 340 + r3 * 380,
+    worldH: 195 + r3 * 205,
     speed: 14 + r3 * 12,
     variant: i % 3,
-    alpha: 0.62 + (i % 4) * 0.1,
+    alpha: 0.65 + (i % 4) * 0.1,
   };
 });
 
@@ -159,6 +221,7 @@ export class Atmosphere {
   constructor() {
     this._shadowStamps = null;
     this._cloudStamps = null;
+    this._goldCloudStamps = null;
     this._skyKey = "";
     this._skyGrad = null;
     this._sunGrad = null;
@@ -170,8 +233,9 @@ export class Atmosphere {
 
   _ensureStamps() {
     if (!this._shadowStamps) {
-      this._shadowStamps = [0, 1, 2].map((i) => buildPuffCanvas(i, true));
-      this._cloudStamps = [0, 1, 2].map((i) => buildPuffCanvas(i, false));
+      this._shadowStamps = [0, 1, 2].map((i) => buildPuffCanvas(i, "shadow"));
+      this._cloudStamps = [0, 1, 2].map((i) => buildPuffCanvas(i, "day"));
+      this._goldCloudStamps = [0, 1, 2].map((i) => buildPuffCanvas(i, "gold"));
     }
   }
 
@@ -246,16 +310,17 @@ export class Atmosphere {
     this._ensureStamps();
     if (this._cloudStamps && this._cloudStamps[0]) {
       const gold = goldenHourAt(hours);
-      const cloudAlpha = 0.07 + day * 0.20 + gold * 0.07;
-      for (let i = 0; i < 4; i++) {
-        const stamp = this._cloudStamps[i % 3];
+      const stamps = gold > 0.25 && this._goldCloudStamps ? this._goldCloudStamps : this._cloudStamps;
+      const cloudAlpha = 0.12 + day * 0.34 + gold * 0.14;
+      for (let i = 0; i < 6; i++) {
+        const stamp = stamps[i % 3];
         if (!stamp) continue;
-        const spanW = w + 380;
-        const cx = ((i * 340 + time * (5.5 + (i % 3) * 2.2)) % spanW) - 190;
-        const cy = h * (0.07 + (i % 3) * 0.14);
-        const dw = 210 + (i % 3) * 90;
-        const dh = 110 + (i % 3) * 44;
-        ctx.globalAlpha = cloudAlpha * (0.65 + (i % 3) * 0.15);
+        const spanW = w + 460;
+        const cx = ((i * 290 + time * (6.2 + (i % 3) * 2.4)) % spanW) - 230;
+        const cy = h * (0.04 + (i % 4) * 0.11);
+        const dw = 230 + (i % 3) * 105;
+        const dh = 122 + (i % 3) * 52;
+        ctx.globalAlpha = cloudAlpha * (0.68 + (i % 3) * 0.14);
         drawCroppedScreenStamp(ctx, stamp, cx, cy, dw, dh, w, h);
       }
       ctx.globalAlpha = 1;
@@ -263,7 +328,7 @@ export class Atmosphere {
   }
 
   /**
-   * Gambar bayangan awan di ruang layar (source-cropped & dibatasi maks 4
+   * Gambar bayangan awan di ruang layar (source-cropped & dibatasi maks 5
    * awan terlihat) agar 100% aman dari overdraw GPU saat zoom 3x.
    */
   drawCloudShadowsScreen(ctx, worldBounds, originX, originY, zoom, screenW, screenH, time, hours = 12) {
@@ -273,15 +338,15 @@ export class Atmosphere {
     const day = daylightAt(hours);
     // Lembutkan bayangan awan saat zoom sangat dekat supaya fokus ke rumput/daun
     const zoomFade = zoom > 2.2 ? Math.max(0.25, 1 - (zoom - 2.2) * 0.65) : 1;
-    const baseAlpha = (0.055 + day * 0.13) * zoomFade;
-    const spanX = (worldBounds.maxX - worldBounds.minX) + 800;
-    const spanY = (worldBounds.maxY - worldBounds.minY) + 460;
-    const origX = worldBounds.minX - 400;
-    const origY = worldBounds.minY - 230;
+    const baseAlpha = (0.07 + day * 0.16) * zoomFade;
+    const spanX = (worldBounds.maxX - worldBounds.minX) + 840;
+    const spanY = (worldBounds.maxY - worldBounds.minY) + 480;
+    const origX = worldBounds.minX - 420;
+    const origY = worldBounds.minY - 240;
 
     let drawn = 0;
     for (let i = 0; i < CLOUD_SLOTS.length; i++) {
-      if (drawn >= 4) break;
+      if (drawn >= 5) break;
       const c = CLOUD_SLOTS[i];
       const stamp = this._shadowStamps[c.variant];
       if (!stamp) continue;

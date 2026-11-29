@@ -11,6 +11,7 @@ export class Keyboard {
     if (typeof window === "undefined") return;
     window.addEventListener("keydown", (e) => this.keys.add(e.key));
     window.addEventListener("keyup", (e) => this.keys.delete(e.key));
+    window.addEventListener("blur", () => this.keys.clear());
   }
 
   isPressed(key) {

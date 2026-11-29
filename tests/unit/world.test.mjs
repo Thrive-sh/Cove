@@ -75,19 +75,14 @@ test("generator: seed sama menghasilkan dunia identik", () => {
   assert.equal(diff, true, "seed beda -> peta beda");
 });
 
-test("generator: selalu ada rumput & ada air (danau)", () => {
-  const g = Generator.generate(new Grid(48, 48), { seed: 20261129 });
-  let grass = 0;
-  let water = 0;
-  let sand = 0;
-  g.forEachTile((tile) => {
-    if (tile === "grass") grass++;
-    if (tile === "water" || tile === "deepWater") water++;
-    if (tile === "sand") sand++;
-  });
-  assert.ok(grass > 100, "rumput ada");
-  assert.ok(water > 20, "danau/sungai ada");
-  assert.ok(sand > 10, "garis pantai ada");
+test("generator: selalu ada rumput, air, pasir, hutan, dan bukit batu", () => {
+  const g = Generator.generate(new Grid(64, 64), { seed: 20261129 });
+  const counts = Generator.summarize(g);
+  assert.ok(counts.grass > 100, "rumput ada");
+  assert.ok(counts.water + counts.deepWater > 20, "danau/sungai ada");
+  assert.ok(counts.sand > 10, "garis pantai pasir ada");
+  assert.ok(counts.forest > 20, "hutan ada");
+  assert.ok(counts.mountain > 5, "bukit batu ada");
 });
 
 test("generator: heightmap mulus, tepi kering, danau tergenang", () => {

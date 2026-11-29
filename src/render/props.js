@@ -193,39 +193,39 @@ function getCanopyOverview(world, surface, items, tileW, tileH) {
   g.scale(scale, scale);
   g.translate(-b.minX, -b.minY);
 
-  g.fillStyle = "rgba(34, 62, 28, 0.88)";
+  g.fillStyle = "rgba(28, 54, 24, 0.90)";
   g.beginPath();
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.prop.kind !== "pine") continue;
-    const r = 8.5 * it.prop.scale;
-    const cy = it.cy - r * 0.75;
+    const r = 8.6 * it.prop.scale;
+    const cy = it.cy - r * 0.72;
     g.moveTo(it.cx + r * 0.85, cy);
-    g.ellipse(it.cx, cy, r * 0.85, r * 0.92, 0, 0, Math.PI * 2);
+    g.ellipse(it.cx, cy, r * 0.85, r * 0.94, 0, 0, Math.PI * 2);
   }
   g.fill();
 
-  g.fillStyle = "rgba(56, 90, 38, 0.85)";
+  g.fillStyle = "rgba(48, 82, 32, 0.88)";
   g.beginPath();
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (it.prop.kind === "pine") continue;
-    const r = (it.prop.kind === "bush" || it.prop.kind === "rock" ? 4.2 : 8.5) * it.prop.scale;
-    const cy = it.cy - r * 0.75;
+    const r = (it.prop.kind === "bush" || it.prop.kind === "rock" ? 4.3 : 8.8) * it.prop.scale;
+    const cy = it.cy - r * 0.74;
     g.moveTo(it.cx + r, cy);
     g.ellipse(it.cx, cy, r, r * 0.82, 0, 0, Math.PI * 2);
   }
   g.fill();
 
-  g.fillStyle = "rgba(116, 152, 68, 0.46)";
+  g.fillStyle = "rgba(116, 152, 66, 0.52)";
   g.beginPath();
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (it.prop.kind !== "broadleaf") continue;
-    const r = 8.5 * it.prop.scale;
-    const cy = it.cy - r * 0.75;
-    g.moveTo(it.cx - r * 0.25 + r * 0.52, cy - r * 0.25);
-    g.ellipse(it.cx - r * 0.25, cy - r * 0.25, r * 0.52, r * 0.42, 0, 0, Math.PI * 2);
+    if (it.prop.kind === "bush" || it.prop.kind === "rock") continue;
+    const r = 8.6 * it.prop.scale;
+    const cy = it.cy - r * 0.74;
+    g.moveTo(it.cx - r * 0.25 + r * 0.52, cy - r * 0.28);
+    g.ellipse(it.cx - r * 0.25, cy - r * 0.28, r * 0.52, r * 0.42, 0, 0, Math.PI * 2);
   }
   g.fill();
   g.restore();
@@ -423,7 +423,7 @@ export function drawShoreReflections(ctx, world, surface, viewBounds, tileW, til
   const fade = Math.min(1, (zoom - 0.72) / 0.35);
 
   const prevAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = 0.16 * fade;
+  ctx.globalAlpha = 0.18 * fade;
   const hasMatrix = typeof ctx.getTransform === "function" && typeof ctx.setTransform === "function";
   const baseMat = hasMatrix ? ctx.getTransform() : null;
 
@@ -433,12 +433,13 @@ export function drawShoreReflections(ctx, world, surface, viewBounds, tileW, til
     const sprite = getSprite(item.prop, tileW, item.variant);
     if (!sprite) continue;
 
-    const rippleX = Math.sin(time * 2.1 + item.fx * 1.7 + item.fy) * 1.8;
+    const rippleX = Math.sin(time * 2.1 + item.fx * 1.7 + item.fy) * 2.1;
+    const rippleSway = Math.cos(time * 1.6 + item.fx * 1.2) * 0.035;
     const waterY = item.cy + item.groundH + 4;
     if (baseMat) {
       ctx.setTransform(
         baseMat.a, 0,
-        0, -baseMat.d * 0.58,
+        baseMat.a * rippleSway, -baseMat.d * 0.58,
         baseMat.e + baseMat.a * (item.cx + rippleX),
         baseMat.f + baseMat.d * waterY,
       );
@@ -452,7 +453,7 @@ export function drawShoreReflections(ctx, world, surface, viewBounds, tileW, til
 }
 
 // ---------------------------------------------------------------------------
-// Atlas sprite properti resolusi 1.5x (4 skala x 4 variasi organik — tajam & hemat RAM)
+// Atlas sprite properti resolusi 2x (4 skala x 4 variasi organik — tajam & hemat RAM)
 // ---------------------------------------------------------------------------
 
 const SPRITE_CACHE = new Map();
@@ -489,7 +490,7 @@ function getSprite(prop, tileW, variant) {
 }
 
 function buildSprite(kind, scale, variant, varIdx) {
-  const RES = 1.5;
+  const RES = 2.0;
   let w;
   let h;
   let pad;
@@ -570,46 +571,76 @@ function sprRand(seed) {
 // Penggambar pohon, semak, & batu bergaya lukisan alam berlapis
 // ---------------------------------------------------------------------------
 
+function drawLeafCluster(ctx, px, py, r, tilt, seed) {
+  // Gambar gumpalan dedaunan majemuk berlobus (3 daun menyatu) alih-alih oval polos
+  const a0 = tilt;
+  const rx = r * 0.72;
+  const ry = r * 0.56;
+  ctx.beginPath();
+  ctx.ellipse(px - Math.cos(a0) * r * 0.28, py - Math.sin(a0) * r * 0.22 + r * 0.08, rx, ry, a0 - 0.35, 0, Math.PI * 2);
+  ctx.ellipse(px + Math.cos(a0) * r * 0.30, py + Math.sin(a0) * r * 0.22 + r * 0.08, rx, ry, a0 + 0.35, 0, Math.PI * 2);
+  ctx.ellipse(px + (sprRand(seed + 5) - 0.5) * r * 0.22, py - r * 0.22, rx * 0.94, ry * 0.92, a0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawNeedleBough(ctx, px, py, spanX, heightY, dir, s) {
+  // Ranting jarum pinus melengkung menjuntai dengan ujung runcing alami
+  const tipX = px + dir * spanX;
+  const tipY = py + heightY * 0.48;
+  ctx.beginPath();
+  ctx.moveTo(px - dir * 1.1 * s, py - heightY * 0.32);
+  ctx.quadraticCurveTo(px + dir * spanX * 0.45, py - heightY * 0.16, tipX, tipY);
+  ctx.lineTo(px + dir * spanX * 0.72, py + heightY * 0.62);
+  ctx.lineTo(px + dir * spanX * 0.55, py + heightY * 0.42);
+  ctx.lineTo(px + dir * spanX * 0.34, py + heightY * 0.68);
+  ctx.lineTo(px + dir * spanX * 0.16, py + heightY * 0.44);
+  ctx.quadraticCurveTo(px, py + heightY * 0.52, px - dir * 1.1 * s, py + heightY * 0.18);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawTree(ctx, cx, cy, s, kind, variant, varIdx = 0) {
   const style = TREE_STYLES[kind] || TREE_STYLES.broadleaf;
   const palette = (style.variants && style.variants[varIdx % style.variants.length]) || style.leaves;
   const isPine = kind === "pine";
-  const h = (isPine ? 46 : 36) * s;
-  const trunkW = (isPine ? 2.4 : 3.2) * s;
-  const lean = (variant - 0.5) * 3.2 * s;
+  const h = (isPine ? 47 : 37) * s;
+  const trunkW = (isPine ? 2.5 : 3.4) * s;
+  const lean = (variant - 0.5) * 3.4 * s;
 
-  // Rumput pangkal & akar mencengkeram tanah (menghilangkan kesan "ditempel")
-  ctx.fillStyle = "rgba(38, 62, 24, 0.32)";
+  // Kerah lumut & rumput di pangkal batang agar akar menyatu alami dengan tanah
+  ctx.fillStyle = "rgba(38, 64, 24, 0.38)";
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 0.6 * s, trunkW * 1.9, trunkW * 0.7, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 0.6 * s, trunkW * 2.1, trunkW * 0.78, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = style.trunkDark || shadeColor(style.trunk, -0.18);
   ctx.lineWidth = 1.25 * s;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(cx - trunkW * 0.55, cy - 0.5 * s);
-  ctx.quadraticCurveTo(cx - trunkW * 1.35, cy + 0.6 * s, cx - trunkW * 2.1, cy + 1.4 * s);
-  ctx.moveTo(cx + trunkW * 0.55, cy - 0.4 * s);
-  ctx.quadraticCurveTo(cx + trunkW * 1.25, cy + 0.7 * s, cx + trunkW * 1.9, cy + 1.3 * s);
+  ctx.moveTo(cx - trunkW * 0.55, cy - 0.6 * s);
+  ctx.quadraticCurveTo(cx - trunkW * 1.4, cy + 0.6 * s, cx - trunkW * 2.25, cy + 1.45 * s);
+  ctx.moveTo(cx + trunkW * 0.55, cy - 0.5 * s);
+  ctx.quadraticCurveTo(cx + trunkW * 1.35, cy + 0.7 * s, cx + trunkW * 2.05, cy + 1.35 * s);
+  ctx.moveTo(cx - trunkW * 0.15, cy + 0.1 * s);
+  ctx.quadraticCurveTo(cx - trunkW * 0.35, cy + 1.0 * s, cx - trunkW * 0.55, cy + 1.65 * s);
   ctx.stroke();
 
   // Batang bertekstur kulit kayu dengan sisi terang (kiri) & teduh (kanan)
-  const trunkTop = cy - (isPine ? h * 0.88 : h * 0.58);
+  const trunkTop = cy - (isPine ? h * 0.90 : h * 0.60);
   ctx.beginPath();
-  ctx.moveTo(cx - trunkW * 0.68, cy + 0.4 * s);
-  ctx.quadraticCurveTo(cx - trunkW * 0.42 + lean * 0.25, (cy + trunkTop) * 0.5, cx - trunkW * 0.30 + lean * 0.55, trunkTop);
+  ctx.moveTo(cx - trunkW * 0.74, cy + 0.45 * s);
+  ctx.quadraticCurveTo(cx - trunkW * 0.44 + lean * 0.25, (cy + trunkTop) * 0.5, cx - trunkW * 0.30 + lean * 0.55, trunkTop);
   ctx.lineTo(cx + trunkW * 0.30 + lean * 0.55, trunkTop);
-  ctx.quadraticCurveTo(cx + trunkW * 0.44 + lean * 0.25, (cy + trunkTop) * 0.5, cx + trunkW * 0.68, cy + 0.4 * s);
+  ctx.quadraticCurveTo(cx + trunkW * 0.46 + lean * 0.25, (cy + trunkTop) * 0.5, cx + trunkW * 0.74, cy + 0.45 * s);
   ctx.closePath();
   ctx.fillStyle = style.trunk;
   ctx.fill();
 
   // Sisi terang batang terkena matahari kiri-atas
   ctx.beginPath();
-  ctx.moveTo(cx - trunkW * 0.62, cy + 0.3 * s);
-  ctx.lineTo(cx - trunkW * 0.08, cy + 0.2 * s);
-  ctx.lineTo(cx - trunkW * 0.05 + lean * 0.55, trunkTop);
+  ctx.moveTo(cx - trunkW * 0.66, cy + 0.35 * s);
+  ctx.lineTo(cx - trunkW * 0.06, cy + 0.25 * s);
+  ctx.lineTo(cx - trunkW * 0.04 + lean * 0.55, trunkTop);
   ctx.lineTo(cx - trunkW * 0.30 + lean * 0.55, trunkTop);
   ctx.closePath();
   ctx.fillStyle = style.trunkLight || shadeColor(style.trunk, 0.18);
@@ -617,111 +648,127 @@ function drawTree(ctx, cx, cy, s, kind, variant, varIdx = 0) {
 
   // Sisi bayangan kanan batang
   ctx.beginPath();
-  ctx.moveTo(cx + trunkW * 0.12, cy + 0.3 * s);
-  ctx.lineTo(cx + trunkW * 0.66, cy + 0.3 * s);
+  ctx.moveTo(cx + trunkW * 0.12, cy + 0.35 * s);
+  ctx.lineTo(cx + trunkW * 0.70, cy + 0.35 * s);
   ctx.lineTo(cx + trunkW * 0.30 + lean * 0.55, trunkTop);
   ctx.lineTo(cx + trunkW * 0.08 + lean * 0.55, trunkTop);
   ctx.closePath();
   ctx.fillStyle = style.trunkDark || shadeColor(style.trunk, -0.2);
   ctx.fill();
 
+  // Alur tekstur kulit kayu vertikal halus
+  ctx.strokeStyle = style.barkFurrow || "rgba(28, 18, 10, 0.42)";
+  ctx.lineWidth = 0.65 * s;
+  ctx.beginPath();
+  ctx.moveTo(cx - trunkW * 0.22, cy - 0.8 * s);
+  ctx.lineTo(cx - trunkW * 0.14 + lean * 0.28, cy - h * 0.32);
+  ctx.moveTo(cx + trunkW * 0.14, cy - 1.8 * s);
+  ctx.lineTo(cx + trunkW * 0.10 + lean * 0.35, cy - h * 0.42);
+  ctx.stroke();
+
   if (isPine) {
-    // --- Cemara / Pinus organik: 6 lapis dahan jarum melengkung alami ---
-    const tiers = 6;
+    // --- Cemara / Pinus realistis: inti jarum gelap + 7 tingkat dahan merunduk ---
+    ctx.fillStyle = palette[0];
+    ctx.beginPath();
+    ctx.moveTo(cx + lean * 1.0, cy - h * 0.96);
+    ctx.lineTo(cx - 11.5 * s, cy - h * 0.16);
+    ctx.lineTo(cx + 11.5 * s, cy - h * 0.16);
+    ctx.closePath();
+    ctx.fill();
+
+    const tiers = 7;
     for (let t = 0; t < tiers; t++) {
       const frac = t / (tiers - 1); // 0 bawah -> 1 puncak
-      const yBase = cy - h * (0.20 + frac * 0.66);
-      const bx = cx + lean * (0.22 + frac * 0.68);
-      const span = (15.5 - frac * 11.2) * s;
-      const tierH = (11.5 - frac * 4.5) * s;
+      const yBase = cy - h * (0.18 + frac * 0.70);
+      const bx = cx + lean * (0.20 + frac * 0.72);
+      const span = (16.5 - frac * 12.2) * s;
+      const boughH = (7.2 - frac * 3.4) * s;
 
-      // 1) Dahan bayangan bawah (memberi kedalaman volume 3D)
-      const boughs = 5 + (tiers - t);
+      // 1) Dahan bayangan bawah & belakang (memberi kedalaman volume 3D)
       ctx.fillStyle = palette[0];
-      for (let b = 0; b < boughs; b++) {
-        const u = (b / Math.max(1, boughs - 1)) * 2 - 1; // -1..1
-        const jitter = (sprRand(varIdx * 31 + t * 13 + b * 7) - 0.5) * 1.8 * s;
-        const px = bx + u * span * 0.88 + jitter;
-        const droop = Math.abs(u) * 2.8 * s;
-        const py = yBase + droop + 1.4 * s;
-        const rx = (3.4 + (1 - frac) * 2.2) * s;
-        const ry = (2.4 + (1 - frac) * 1.4) * s;
-        ctx.beginPath();
-        ctx.ellipse(px, py, rx, ry, u * 0.38, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      drawNeedleBough(ctx, bx + 0.5 * s, yBase + 1.2 * s, span * 0.98, boughH * 1.05, -1, s);
+      drawNeedleBough(ctx, bx + 0.8 * s, yBase + 1.5 * s, span * 1.02, boughH * 1.08, 1, s);
+      const midBack = (sprRand(varIdx * 29 + t * 11) - 0.5) * 2.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(bx + midBack, yBase - boughH * 0.35);
+      ctx.lineTo(bx + midBack - span * 0.44, yBase + boughH * 0.78);
+      ctx.lineTo(bx + midBack, yBase + boughH * 0.55);
+      ctx.lineTo(bx + midBack + span * 0.46, yBase + boughH * 0.82);
+      ctx.closePath();
+      ctx.fill();
 
       // 2) Rumpun jarum lapisan tengah
-      const midCol = palette[Math.min(2, 1 + Math.floor(frac * 1.8))];
+      const midCol = palette[Math.min(2, 1 + Math.floor(frac * 1.6))];
       ctx.fillStyle = midCol;
-      for (let b = 0; b < boughs; b++) {
-        const u = (b / Math.max(1, boughs - 1)) * 2 - 1;
-        const jitter = (sprRand(varIdx * 47 + t * 17 + b * 11) - 0.5) * 1.6 * s;
-        const px = bx + u * span * 0.78 + jitter;
-        const droop = Math.abs(u) * 2.2 * s;
-        const py = yBase - tierH * 0.22 + droop;
-        const rx = (3.2 + (1 - frac) * 1.9) * s;
-        const ry = (2.5 + (1 - frac) * 1.3) * s;
-        ctx.beginPath();
-        ctx.ellipse(px, py, rx, ry, u * 0.32, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      drawNeedleBough(ctx, bx, yBase - 0.3 * s, span * 0.88, boughH * 0.92, -1, s);
+      drawNeedleBough(ctx, bx, yBase - 0.1 * s, span * 0.84, boughH * 0.90, 1, s);
+      ctx.beginPath();
+      ctx.moveTo(bx, yBase - boughH * 0.52);
+      ctx.lineTo(bx - span * 0.36, yBase + boughH * 0.56);
+      ctx.lineTo(bx + span * 0.04, yBase + boughH * 0.42);
+      ctx.lineTo(bx + span * 0.34, yBase + boughH * 0.58);
+      ctx.closePath();
+      ctx.fill();
 
-      // 3) Sisi kiri-atas terkena sinar matahari
-      ctx.fillStyle = palette[Math.min(palette.length - 1, 3 + (frac > 0.55 ? 1 : 0))];
-      const litCount = Math.max(2, Math.ceil(boughs * 0.55));
-      for (let b = 0; b < litCount; b++) {
-        const u = -0.85 + (b / Math.max(1, litCount - 1)) * 0.95;
-        const jitter = (sprRand(varIdx * 59 + t * 19 + b * 5) - 0.5) * 1.3 * s;
-        const px = bx + u * span * 0.72 + jitter;
-        const py = yBase - tierH * 0.38 + Math.abs(u) * 1.6 * s;
-        const rx = (2.4 + (1 - frac) * 1.5) * s;
-        const ry = (1.8 + (1 - frac) * 1.0) * s;
-        ctx.beginPath();
-        ctx.ellipse(px, py, rx, ry, u * 0.28, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // 3) Jarum sisi kiri-atas yang terkena sinar matahari
+      ctx.fillStyle = palette[Math.min(palette.length - 1, 3 + (frac > 0.5 ? 1 : 0))];
+      drawNeedleBough(ctx, bx - 0.4 * s, yBase - 0.8 * s, span * 0.72, boughH * 0.76, -1, s);
+      ctx.beginPath();
+      ctx.moveTo(bx - 0.5 * s, yBase - boughH * 0.55);
+      ctx.lineTo(bx - span * 0.28, yBase + boughH * 0.36);
+      ctx.lineTo(bx + span * 0.08, yBase + boughH * 0.24);
+      ctx.closePath();
+      ctx.fill();
     }
 
-    // Pucuk cemara lembut terkena sinar
+    // Pucuk cemara runcing & lembut terkena sinar
     const tipX = cx + lean * 1.05;
-    const tipY = cy - h * 0.96;
-    ctx.fillStyle = palette[palette.length - 2];
+    const tipY = cy - h * 0.99;
+    ctx.fillStyle = palette[2];
     ctx.beginPath();
-    ctx.ellipse(tipX, tipY, 2.2 * s, 4.4 * s, 0, 0, Math.PI * 2);
+    ctx.moveTo(tipX, tipY - 2.8 * s);
+    ctx.lineTo(tipX - 2.8 * s, tipY + 4.4 * s);
+    ctx.lineTo(tipX + 2.8 * s, tipY + 4.4 * s);
+    ctx.closePath();
     ctx.fill();
+
     ctx.fillStyle = palette[palette.length - 1];
     ctx.beginPath();
-    ctx.ellipse(tipX - 0.7 * s, tipY - 0.9 * s, 1.3 * s, 2.5 * s, -0.15, 0, Math.PI * 2);
+    ctx.moveTo(tipX - 0.2 * s, tipY - 2.6 * s);
+    ctx.lineTo(tipX - 2.1 * s, tipY + 3.2 * s);
+    ctx.lineTo(tipX + 0.4 * s, tipY + 2.8 * s);
+    ctx.closePath();
     ctx.fill();
     ctx.lineCap = "butt";
     return;
   }
 
-  // --- Pohon berdaun lebar: cabang + kanopi rimbun berlapis organik ---
+  // --- Pohon berdaun lebar: cabang berkayu + roset daun berlobus alami ---
   ctx.strokeStyle = style.trunkDark || style.trunk;
-  ctx.lineWidth = 1.6 * s;
+  ctx.lineWidth = 1.65 * s;
   ctx.beginPath();
   ctx.moveTo(cx + lean * 0.35, cy - h * 0.48);
-  ctx.quadraticCurveTo(cx + lean - 5 * s, cy - h * 0.62, cx + lean - 8.5 * s, cy - h * 0.73);
+  ctx.quadraticCurveTo(cx + lean - 5.2 * s, cy - h * 0.62, cx + lean - 9.0 * s, cy - h * 0.74);
   ctx.moveTo(cx + lean * 0.45, cy - h * 0.52);
-  ctx.quadraticCurveTo(cx + lean + 4.5 * s, cy - h * 0.64, cx + lean + 8.0 * s, cy - h * 0.76);
+  ctx.quadraticCurveTo(cx + lean + 4.6 * s, cy - h * 0.64, cx + lean + 8.4 * s, cy - h * 0.77);
+  ctx.moveTo(cx + lean * 0.5, cy - h * 0.56);
+  ctx.quadraticCurveTo(cx + lean + 0.5 * s, cy - h * 0.72, cx + lean - 1.4 * s, cy - h * 0.84);
   ctx.stroke();
   ctx.lineCap = "butt";
 
   // Pusat mahkota sedikit asimetris mengikuti variasi pohon
   const crownX = cx + lean * 0.85;
-  const crownY = cy - h * 0.74;
-  const rxBase = (13.8 + (varIdx % 2) * 1.8) * s;
-  const ryBase = (11.2 + ((varIdx + 1) % 2) * 1.5) * s;
+  const crownY = cy - h * 0.75;
+  const rxBase = (14.2 + (varIdx % 2) * 1.9) * s;
+  const ryBase = (11.5 + ((varIdx + 1) % 2) * 1.5) * s;
 
-  // Bangun ~28 gumpalan dedaunan dari belakang/bawah (gelap) ke depan/kiri-atas (cerah)
+  // 5 lapisan gugus dedaunan berlobus dari teduh dalam hingga puncak bermandikan cahaya
   const layers = [
-    { col: palette[0], count: 8, ox: 1.6 * s, oy: 3.6 * s, spread: 0.92, rMin: 4.0, rMax: 6.4 },
-    { col: palette[1], count: 9, ox: 0.4 * s, oy: 1.4 * s, spread: 0.88, rMin: 3.8, rMax: 6.0 },
-    { col: palette[2], count: 9, ox: -1.2 * s, oy: -0.8 * s, spread: 0.80, rMin: 3.5, rMax: 5.5 },
-    { col: palette[3], count: 8, ox: -2.8 * s, oy: -3.0 * s, spread: 0.66, rMin: 2.7, rMax: 4.5 },
-    { col: palette[4], count: 6, ox: -4.2 * s, oy: -4.4 * s, spread: 0.46, rMin: 1.7, rMax: 3.1 },
+    { col: palette[0], count: 8, ox: 1.6 * s, oy: 3.6 * s, spread: 0.94, rMin: 3.8, rMax: 5.9 },
+    { col: palette[1], count: 9, ox: 0.4 * s, oy: 1.4 * s, spread: 0.90, rMin: 3.6, rMax: 5.6 },
+    { col: palette[2], count: 9, ox: -1.1 * s, oy: -0.9 * s, spread: 0.82, rMin: 3.3, rMax: 5.1 },
+    { col: palette[3], count: 8, ox: -2.6 * s, oy: -3.0 * s, spread: 0.68, rMin: 2.5, rMax: 4.2 },
+    { col: palette[4], count: 6, ox: -4.0 * s, oy: -4.4 * s, spread: 0.48, rMin: 1.7, rMax: 3.0 },
   ];
 
   for (let l = 0; l < layers.length; l++) {
@@ -729,29 +776,39 @@ function drawTree(ctx, cx, cy, s, kind, variant, varIdx = 0) {
     ctx.fillStyle = lay.col;
     for (let k = 0; k < lay.count; k++) {
       const seed = varIdx * 101 + l * 37 + k * 13;
-      const ang = (k / lay.count) * Math.PI * 2 + sprRand(seed) * 0.9;
-      const dist = (0.35 + sprRand(seed + 3) * 0.65) * lay.spread;
+      const ang = (k / lay.count) * Math.PI * 2 + sprRand(seed) * 0.92;
+      const dist = (0.34 + sprRand(seed + 3) * 0.66) * lay.spread;
       const px = crownX + lay.ox + Math.cos(ang) * rxBase * dist;
       const py = crownY + lay.oy + Math.sin(ang) * ryBase * dist;
       const rr = (lay.rMin + sprRand(seed + 7) * (lay.rMax - lay.rMin)) * s;
-      const tilt = (sprRand(seed + 11) - 0.5) * 0.7;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rr, rr * 0.84, tilt, 0, Math.PI * 2);
-      ctx.fill();
+      const tilt = (sprRand(seed + 11) - 0.5) * 0.9;
+      drawLeafCluster(ctx, px, py, rr, tilt, seed);
     }
   }
 
-  // Bintik daun halus di tepi mahkota yang tertimpa sinar matahari
-  ctx.fillStyle = palette[4];
-  ctx.globalAlpha = 0.62;
-  for (let k = 0; k < 7; k++) {
-    const seed = varIdx * 71 + k * 19;
-    const ang = -Math.PI * 0.95 + (k / 6) * Math.PI * 0.85;
-    const dist = 0.65 + sprRand(seed) * 0.35;
-    const px = crownX - 2.2 * s + Math.cos(ang) * rxBase * dist;
-    const py = crownY - 2.2 * s + Math.sin(ang) * ryBase * dist;
+  // Runcing ujung-ujung daun di pinggiran mahkota agar siluet terasa organik & berombak
+  ctx.fillStyle = palette[2];
+  for (let k = 0; k < 10; k++) {
+    const seed = varIdx * 83 + k * 23;
+    const ang = (k / 10) * Math.PI * 2 + sprRand(seed) * 0.4;
+    const px = crownX + Math.cos(ang) * (rxBase * 0.96);
+    const py = crownY + Math.sin(ang) * (ryBase * 0.94);
     ctx.beginPath();
-    ctx.ellipse(px, py, 1.5 * s, 1.0 * s, ang, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 2.0 * s, 1.2 * s, ang, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Kilau ujung daun di sisi kiri-atas yang terkena matahari
+  ctx.fillStyle = palette[4];
+  ctx.globalAlpha = 0.72;
+  for (let k = 0; k < 9; k++) {
+    const seed = varIdx * 71 + k * 19;
+    const ang = -Math.PI * 0.98 + (k / 8) * Math.PI * 0.92;
+    const dist = 0.62 + sprRand(seed) * 0.38;
+    const px = crownX - 2.3 * s + Math.cos(ang) * rxBase * dist;
+    const py = crownY - 2.3 * s + Math.sin(ang) * ryBase * dist;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 1.65 * s, 1.0 * s, ang, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -759,74 +816,78 @@ function drawTree(ctx, cx, cy, s, kind, variant, varIdx = 0) {
 
 function drawBush(ctx, cx, cy, s, variant, varIdx = 0) {
   const style = TREE_STYLES.bush;
-  const r = 6.8 * s;
+  const r = 7.0 * s;
+
+  // Ranting kecil di dasar semak
+  ctx.strokeStyle = style.trunk;
+  ctx.lineWidth = 0.9 * s;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + 0.3 * s);
+  ctx.lineTo(cx - r * 0.32, cy - r * 0.35);
+  ctx.moveTo(cx, cy + 0.3 * s);
+  ctx.lineTo(cx + r * 0.28, cy - r * 0.32);
+  ctx.stroke();
 
   // Rumpun daun bawah (gelap)
   ctx.fillStyle = style.leaves[0];
   for (let i = -2; i <= 2; i++) {
     const px = cx + i * r * 0.42 + (sprRand(varIdx * 17 + i) - 0.5) * 1.5 * s;
     const py = cy - r * (0.32 + (2 - Math.abs(i)) * 0.12);
-    ctx.beginPath();
-    ctx.ellipse(px, py, r * 0.56, r * 0.44, i * 0.15, 0, Math.PI * 2);
-    ctx.fill();
+    drawLeafCluster(ctx, px, py, r * 0.56, i * 0.18, varIdx * 19 + i);
   }
 
-  // Rumpun tengah
+  // Rumpun tengah berlobus
   ctx.fillStyle = style.leaves[1];
   for (let i = -1; i <= 1; i++) {
     const px = cx + i * r * 0.44 - 0.4 * s;
     const py = cy - r * (0.68 - Math.abs(i) * 0.16);
-    ctx.beginPath();
-    ctx.ellipse(px, py, r * 0.58, r * 0.46, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawLeafCluster(ctx, px, py, r * 0.58, i * 0.12, varIdx * 29 + i);
   }
 
   // Puncak daun terang terkena matahari
   ctx.fillStyle = style.leaves[2];
-  ctx.beginPath();
-  ctx.ellipse(cx - r * 0.22 + (variant - 0.5) * r * 0.3, cy - r * 0.92, r * 0.54, r * 0.42, -0.15, 0, Math.PI * 2);
-  ctx.fill();
+  drawLeafCluster(ctx, cx - r * 0.22 + (variant - 0.5) * r * 0.3, cy - r * 0.92, r * 0.52, -0.15, varIdx * 37);
 
   ctx.fillStyle = style.leaves[3];
   ctx.beginPath();
-  ctx.ellipse(cx - r * 0.36, cy - r * 1.06, r * 0.30, r * 0.22, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(cx - r * 0.36, cy - r * 1.08, r * 0.32, r * 0.22, -0.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sesekali kuntum bunga liar mungil pada semak
+  // Kuntum bunga liar mungil berkelompok pada semak
   if (varIdx % 2 === 1 && style.flowers) {
     ctx.fillStyle = style.flowers[varIdx % style.flowers.length];
-    for (let f = 0; f < 4; f++) {
+    for (let f = 0; f < 5; f++) {
       const seed = varIdx * 23 + f * 9;
-      const fx = cx + (sprRand(seed) - 0.55) * r * 1.25;
-      const fy = cy - r * (0.45 + sprRand(seed + 2) * 0.65);
+      const fx = cx + (sprRand(seed) - 0.55) * r * 1.3;
+      const fy = cy - r * (0.42 + sprRand(seed + 2) * 0.68);
       ctx.beginPath();
-      ctx.arc(fx, fy, 1.05 * s, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 1.0 * s, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 }
 
 function drawRock(ctx, cx, cy, s, varIdx = 0) {
-  const w = (8.8 + (varIdx % 2) * 1.4) * s;
-  const h = (6.8 + ((varIdx + 1) % 2) * 1.1) * s;
+  const w = (9.2 + (varIdx % 2) * 1.5) * s;
+  const h = (7.2 + ((varIdx + 1) % 2) * 1.2) * s;
   const flip = varIdx >= 2 ? -1 : 1;
 
-  // Badan batu organik berfaset
+  // Badan batu granit berfaset tajam
   ctx.beginPath();
-  ctx.moveTo(cx - w, cy + 0.4 * s);
-  ctx.lineTo(cx - w * 0.72, cy - h * 0.78);
-  ctx.lineTo(cx - w * 0.14 * flip, cy - h * 1.22);
-  ctx.lineTo(cx + w * 0.52, cy - h * 0.80);
-  ctx.lineTo(cx + w * 0.96, cy - h * 0.22);
-  ctx.lineTo(cx + w * 0.76, cy + 0.4 * s);
+  ctx.moveTo(cx - w, cy + 0.45 * s);
+  ctx.lineTo(cx - w * 0.76, cy - h * 0.78);
+  ctx.lineTo(cx - w * 0.16 * flip, cy - h * 1.24);
+  ctx.lineTo(cx + w * 0.54, cy - h * 0.82);
+  ctx.lineTo(cx + w * 0.98, cy - h * 0.20);
+  ctx.lineTo(cx + w * 0.78, cy + 0.45 * s);
   ctx.closePath();
   ctx.fillStyle = ROCK_STYLE.base;
   ctx.fill();
 
   // Bidang terang menghadap matahari kiri-atas
   ctx.beginPath();
-  ctx.moveTo(cx - w * 0.72, cy - h * 0.78);
-  ctx.lineTo(cx - w * 0.14 * flip, cy - h * 1.22);
+  ctx.moveTo(cx - w * 0.76, cy - h * 0.78);
+  ctx.lineTo(cx - w * 0.16 * flip, cy - h * 1.24);
   ctx.lineTo(cx + w * 0.16, cy - h * 0.58);
   ctx.lineTo(cx - w * 0.48, cy - h * 0.34);
   ctx.closePath();
@@ -835,9 +896,9 @@ function drawRock(ctx, cx, cy, s, varIdx = 0) {
 
   // Puncak kilau batu
   ctx.beginPath();
-  ctx.moveTo(cx - w * 0.54, cy - h * 0.82);
-  ctx.lineTo(cx - w * 0.14 * flip, cy - h * 1.22);
-  ctx.lineTo(cx + w * 0.04, cy - h * 0.86);
+  ctx.moveTo(cx - w * 0.56, cy - h * 0.82);
+  ctx.lineTo(cx - w * 0.16 * flip, cy - h * 1.24);
+  ctx.lineTo(cx + w * 0.05, cy - h * 0.86);
   ctx.closePath();
   ctx.fillStyle = ROCK_STYLE.highlight;
   ctx.fill();
@@ -845,38 +906,46 @@ function drawRock(ctx, cx, cy, s, varIdx = 0) {
   // Bidang teduh kanan-bawah
   ctx.beginPath();
   ctx.moveTo(cx + w * 0.16, cy - h * 0.58);
-  ctx.lineTo(cx + w * 0.52, cy - h * 0.80);
-  ctx.lineTo(cx + w * 0.96, cy - h * 0.22);
-  ctx.lineTo(cx + w * 0.76, cy + 0.4 * s);
-  ctx.lineTo(cx + w * 0.08, cy + 0.4 * s);
+  ctx.lineTo(cx + w * 0.54, cy - h * 0.82);
+  ctx.lineTo(cx + w * 0.98, cy - h * 0.20);
+  ctx.lineTo(cx + w * 0.78, cy + 0.45 * s);
+  ctx.lineTo(cx + w * 0.08, cy + 0.45 * s);
   ctx.closePath();
   ctx.fillStyle = ROCK_STYLE.dark;
   ctx.fill();
 
-  // Retakan alami
-  ctx.strokeStyle = ROCK_STYLE.crevice;
-  ctx.lineWidth = 0.75 * s;
+  // Garis lapisan sedimen & retakan alami
+  ctx.strokeStyle = ROCK_STYLE.strata || ROCK_STYLE.crevice;
+  ctx.lineWidth = 0.7 * s;
   ctx.beginPath();
-  ctx.moveTo(cx - w * 0.26, cy - h * 0.88);
+  ctx.moveTo(cx - w * 0.62, cy - h * 0.35);
+  ctx.lineTo(cx + w * 0.44, cy - h * 0.42);
+  ctx.stroke();
+
+  ctx.strokeStyle = ROCK_STYLE.crevice;
+  ctx.lineWidth = 0.8 * s;
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.26, cy - h * 0.90);
   ctx.lineTo(cx + w * 0.02, cy - h * 0.50);
   ctx.lineTo(cx + w * 0.28, cy - h * 0.36);
   ctx.stroke();
 
   // Lumut lembut menempel di sisi lembap & dasar batu
   ctx.fillStyle = ROCK_STYLE.moss;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.62;
   ctx.beginPath();
-  ctx.ellipse(cx - w * 0.32, cy - 0.5 * s, w * 0.38, 1.8 * s, -0.08, 0, Math.PI * 2);
+  ctx.ellipse(cx - w * 0.34, cy - 0.5 * s, w * 0.40, 1.9 * s, -0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = ROCK_STYLE.mossLight;
   ctx.beginPath();
-  ctx.ellipse(cx - w * 0.38, cy - h * 0.62, w * 0.22, 1.3 * s, -0.25, 0, Math.PI * 2);
+  ctx.ellipse(cx - w * 0.40, cy - h * 0.64, w * 0.24, 1.4 * s, -0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
   // Kerikil pendamping di tanah
   ctx.fillStyle = ROCK_STYLE.dark;
   ctx.beginPath();
-  ctx.ellipse(cx + w * 0.88, cy - 0.2 * s, 1.9 * s, 1.1 * s, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(cx + w * 0.88, cy - 0.18 * s, 2.0 * s, 1.15 * s, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(cx - w * 0.95, cy + 0.1 * s, 1.4 * s, 0.85 * s, -0.15, 0, Math.PI * 2);
   ctx.fill();
 }

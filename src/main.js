@@ -9,9 +9,10 @@ import { Terrain } from "./world/terrain.js";
 import { Generator } from "./world/generator.js";
 import { Renderer } from "./render/renderer.js";
 import { Camera } from "./render/camera.js";
-import { PointerInput } from "./input/pointer.js";
+import { CameraController } from "./input/camera-controller.js";
 import { Keyboard } from "./input/keyboard.js";
 import { UiController } from "./ui/ui-controller.js";
+import { testConnection } from "./lib/firebase.js";
 
 const CITY_NAMES = [
   "Lembah Hijau",
@@ -27,7 +28,7 @@ let camera;
 let renderer;
 let clock;
 let ui;
-let input;
+let cameraController;
 let keyboard;
 let canvas;
 let lastFrame = 0;
@@ -116,7 +117,7 @@ function frame(now) {
     ticks++;
   }
 
-  camera.update(dt);
+  cameraController.update(dt);
 
   renderer.render(camera, {
     hover: ui.hover,
@@ -135,10 +136,17 @@ function frame(now) {
     hover: ui.hover,
   });
 
-  // Umpan balik performa untuk kualitas adaptif.
-  renderer.reportFrame(performance.now() - frameStart);
+  // Umpan balik performa untuk kualitas adaptif & jeda tipis bila renderer CPU berat.
+  const frameMs = performance.now() - frameStart;
+  renderer.reportFrame(frameMs);
 
-  requestAnimationFrame(frame);
+  if (frameMs > 14) {
+    window.setTimeout(() => {
+      if (running) requestAnimationFrame(frame);
+    }, 6);
+  } else {
+    requestAnimationFrame(frame);
+  }
 }
 
 function newWorld() {
@@ -148,10 +156,12 @@ function newWorld() {
 }
 
 function bindInput() {
-  input = new PointerInput({
+  keyboard = new Keyboard();
+  cameraController = new CameraController({
     renderer,
     camera,
     target: canvas,
+    keyboard,
     handlers: {
       onHover: (tile) => {
         ui.onHover(tile);
@@ -160,7 +170,6 @@ function bindInput() {
     },
   }).attach();
 
-  keyboard = new Keyboard();
   window.addEventListener("keydown", (e) => {
     switch (e.key) {
       case "g":
@@ -231,6 +240,7 @@ export function init() {
 
   running = true;
   lastFrame = 0;
+  void testConnection();
   requestAnimationFrame(frame);
 }
 

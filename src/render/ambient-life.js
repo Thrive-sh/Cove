@@ -11,7 +11,7 @@
 
 import { tileToScreen } from "./iso.js";
 import { daylightAt } from "./atmosphere.js";
-import { WIND_DIR } from "./wind.js";
+import { WIND_DIR, windDirAt, gustFrontAt } from "./wind.js";
 
 // 3 kawanan burung dengan lintasan orbit elips lembut di atas pulau
 const FLOCKS = [
@@ -21,18 +21,33 @@ const FLOCKS = [
 ];
 
 // Partikel serbuk sari / daun terbawa angin
-const MOTES = Array.from({ length: 28 }, (_, i) => {
+const MOTES = Array.from({ length: 32 }, (_, i) => {
   const a = (((i + 5) * 1597334677) >>> 0) / 4294967296;
   const b = (((i + 19) * 3812015801) >>> 0) / 4294967296;
   const c = (((i + 41) * 2971215073) >>> 0) / 4294967296;
   return {
     u: a,
     v: b,
-    speed: 12 + c * 18,
+    speed: 14 + c * 20,
     wobble: 0.8 + a * 1.4,
     phase: b * Math.PI * 2,
-    isLeaf: i % 5 === 0,
-    size: i % 5 === 0 ? 2.4 : 1.1 + c * 1.0,
+    isLeaf: i % 4 === 0,
+    size: i % 4 === 0 ? 2.4 : 1.1 + c * 1.0,
+  };
+});
+
+// Pita aliran angin lembut yang melintas saat hembusan angin bertiup
+const WIND_RIBBONS = Array.from({ length: 11 }, (_, i) => {
+  const a = (((i + 7) * 2654435761) >>> 0) / 4294967296;
+  const b = (((i + 23) * 2246822519) >>> 0) / 4294967296;
+  const c = (((i + 47) * 3266489917) >>> 0) / 4294967296;
+  return {
+    u: a,
+    v: b,
+    speed: 36 + c * 26,
+    len: 48 + c * 42,
+    curl: (b - 0.5) * 14,
+    phase: a * Math.PI * 2,
   };
 });
 
@@ -115,10 +130,54 @@ export function drawAmbientLife(ctx, world, surface, viewBounds, opts) {
   }
 
   // -------------------------------------------------------------------------
-  // 2) Serbuk sari hangat & daun lembut terbawa angin (zoom dekat/menengah)
+  // 2) Aliran pita angin sepoi + serbuk sari & daun terbawa angin
   // -------------------------------------------------------------------------
-  if (zoom >= 0.78 && day > 0.25) {
-    const fade = Math.min(1, (zoom - 0.78) / 0.35) * Math.min(1, (day - 0.25) / 0.4);
+  if (zoom >= 0.55) {
+    const vw = viewBounds.maxX - viewBounds.minX + 160;
+    const vh = viewBounds.maxY - viewBounds.minY + 160;
+    const ox = viewBounds.minX - 80;
+    const oy = viewBounds.minY - 80;
+    const windFade = Math.min(1, (zoom - 0.55) / 0.35);
+
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(0.85, 1.35 / Math.sqrt(Math.max(0.6, zoom)));
+    for (let i = 0; i < WIND_RIBBONS.length; i++) {
+      const r = WIND_RIBBONS[i];
+      const rx = ox + (((r.u * vw + time * r.speed * WIND_DIR.x) % vw) + vw) % vw;
+      const ry = oy + (((r.v * vh + time * r.speed * WIND_DIR.y + Math.sin(time * 0.9 + r.phase) * 14) % vh) + vh) % vh;
+      const txApprox = (rx / tw + ry / th) * 0.5;
+      const tyApprox = (ry / th - rx / tw) * 0.5;
+      const gust = gustFrontAt(txApprox, tyApprox, time);
+      const pulse = Math.max(0, Math.sin(time * 0.95 + r.phase));
+      const alpha = (0.06 + gust * 0.14) * pulse * windFade;
+      if (alpha < 0.025) continue;
+
+      const dir = windDirAt(txApprox, tyApprox, time);
+      const nx = -dir.y;
+      const ny = dir.x;
+      const x0 = rx - dir.x * r.len * 0.5;
+      const y0 = ry - dir.y * r.len * 0.5;
+      const x1 = rx + dir.x * r.len * 0.5;
+      const y1 = ry + dir.y * r.len * 0.5;
+      const amp = Math.max(5.5, Math.abs(r.curl) + 4.5) * Math.sin(time * 1.7 + r.phase);
+      const q1x = rx - dir.x * r.len * 0.25 + nx * amp;
+      const q1y = ry - dir.y * r.len * 0.25 + ny * amp;
+      const q2x = rx + dir.x * r.len * 0.25 - nx * amp * 0.8;
+      const q2y = ry + dir.y * r.len * 0.25 - ny * amp * 0.8;
+
+      ctx.strokeStyle = day > 0.35
+        ? `rgba(248, 252, 255, ${(alpha * 0.82).toFixed(3)})`
+        : `rgba(186, 212, 238, ${(alpha * 0.65).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(q1x, q1y, rx, ry);
+      ctx.quadraticCurveTo(q2x, q2y, x1, y1);
+      ctx.stroke();
+    }
+  }
+
+  if (zoom >= 0.72 && day > 0.25) {
+    const fade = Math.min(1, (zoom - 0.72) / 0.35) * Math.min(1, (day - 0.25) / 0.4);
     const vw = viewBounds.maxX - viewBounds.minX + 120;
     const vh = viewBounds.maxY - viewBounds.minY + 120;
     const ox = viewBounds.minX - 60;
@@ -127,14 +186,14 @@ export function drawAmbientLife(ctx, world, surface, viewBounds, opts) {
     for (let i = 0; i < MOTES.length; i++) {
       const m = MOTES[i];
       const mx = ox + (((m.u * vw + time * m.speed * WIND_DIR.x) % vw) + vw) % vw;
-      const my = oy + (((m.v * vh + time * m.speed * WIND_DIR.y + Math.sin(time * m.wobble + m.phase) * 16) % vh) + vh) % vh;
+      const my = oy + (((m.v * vh + time * m.speed * WIND_DIR.y + Math.sin(time * m.wobble + m.phase) * 18) % vh) + vh) % vh;
       const pulse = 0.45 + 0.55 * Math.sin(time * 2.1 + m.phase);
 
       if (m.isLeaf) {
-        ctx.fillStyle = `rgba(118, 152, 62, ${(0.55 * fade * pulse).toFixed(3)})`;
+        ctx.fillStyle = `rgba(118, 152, 62, ${(0.58 * fade * pulse).toFixed(3)})`;
         ctx.beginPath();
-        const tilt = Math.sin(time * 2.8 + m.phase) * 0.9;
-        ctx.ellipse(mx, my, m.size * 1.4, m.size * 0.7, tilt, 0, Math.PI * 2);
+        const tilt = Math.sin(time * 3.1 + m.phase) * 1.1;
+        ctx.ellipse(mx, my, m.size * 1.45, m.size * 0.72, tilt, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.fillStyle = `rgba(255, 248, 212, ${(0.45 * fade * pulse).toFixed(3)})`;

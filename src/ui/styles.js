@@ -26,12 +26,12 @@ export const UI_CSS = `
 .hud-top {
   position: fixed;
   top: 0; left: 0; right: 0;
-  height: 64px;
+  min-height: 60px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 14px;
+  padding: 10px 14px;
   z-index: 20;
   pointer-events: none;
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
@@ -39,7 +39,7 @@ export const UI_CSS = `
 }
 .hud-top > * { pointer-events: auto; }
 
-.hud-left { display: flex; align-items: center; gap: 10px; }
+.hud-left { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 
 .hud-clock {
   display: flex; align-items: center; gap: 8px;
@@ -75,7 +75,7 @@ export const UI_CSS = `
   backdrop-filter: blur(4px);
 }
 
-.hud-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.hud-center { flex: 1; display: flex; justify-content: center; align-items: center; min-width: 0; min-height: 40px; }
 .hud-city {
   display: flex; align-items: center; gap: 8px;
   font-family: Georgia, "Times New Roman", serif;
@@ -90,7 +90,7 @@ export const UI_CSS = `
 }
 
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.hud-stack { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.hud-stack { display: flex; flex-direction: row; gap: 8px; align-items: center; }
 .hud-badge {
   display: flex; align-items: center; gap: 6px;
   font-size: 9.5px; font-weight: 700; letter-spacing: 0.7px;
@@ -415,7 +415,8 @@ export const UI_CSS = `
 
 /* ------------------------------------------------------- Layar kecil */
 @media (max-width: 720px) {
-  .hud-top { height: 56px; padding: 6px 8px; gap: 6px; }
+  .hud-top { min-height: 48px; height: auto; align-items: center; padding: 6px 8px; gap: 6px; }
+  .hud-left, .hud-center { min-height: 0; }
   .hud-day { display: none; }
   .hud-city { font-size: 13px; letter-spacing: 0.6px; }
   .hud-pill { min-width: 0; padding: 4px 9px 4px 7px; gap: 6px; }

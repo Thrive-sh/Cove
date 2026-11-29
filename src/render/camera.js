@@ -109,27 +109,38 @@ export class Camera {
     this.touchMove();
   }
 
+  /** Hentikan kecepatan inersia kamera seketika. */
+  stopInertia() {
+    this.vx = 0;
+    this.vy = 0;
+  }
+
   /** Zoom di sekitar titik layar tertentu (mis. tengah dua jari). */
   zoomAt(screenX, screenY, factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
     const before = this.screenToWorld(screenX, screenY);
     this.zoomBy(factor);
-    this.x = before.x;
-    this.y = before.y;
-    this.clampToWorld(true);
-    // Sesudah clamp, geser balik supaya titik di bawah kursor tetap sama.
-    const after = this.screenToWorld(screenX, screenY);
-    this.x += before.x - after.x;
-    this.y += before.y - after.y;
+    this.x = before.x - (screenX - this.viewport.width / 2) / this.zoom;
+    this.y = before.y - (screenY - this.viewport.height / 2) / this.zoom;
     this.clampToWorld(false);
     this.touchMove();
   }
 
+  /** Set level zoom absolut sambil menjaga titik layar tetap tertambat. */
+  setZoomAt(screenX, screenY, level) {
+    if (!Number.isFinite(level) || level <= 0) return;
+    const factor = level / Math.max(0.0001, this.zoom);
+    this.zoomAt(screenX, screenY, factor);
+  }
+
   zoomBy(factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
     this.zoom = clamp(this.zoom * factor, this.minZoom, this.maxZoom);
     this.touchMove();
   }
 
   setZoom(level) {
+    if (!Number.isFinite(level) || level <= 0) return;
     this.zoom = clamp(level, this.minZoom, this.maxZoom);
     this.touchMove();
   }

@@ -12,7 +12,7 @@ import {
   rasterizeTerrainRect,
   fastNoise2,
 } from "../../src/render/terrain-surface.js";
-import { windAt, treeSwayAt, grassSwayAt } from "../../src/render/wind.js";
+import { windAt, gustFrontAt, windDirAt, treeSwayAt, grassSwayAt } from "../../src/render/wind.js";
 import { skyPaletteAt, daylightAt, goldenHourAt } from "../../src/render/atmosphere.js";
 import { getWorldProps } from "../../src/render/props.js";
 import { TerrainCache } from "../../src/render/terrain-cache.js";
@@ -26,6 +26,16 @@ test("terrain-surface: permukaan kontinu & ekstraksi garis pantai valid", () => 
   assert.equal(surf.h, 36);
   assert.ok(surf.shorePoints.length > 10, "titik kontur pantai ditemukan");
   assert.ok(surf.waterSamples.length > 10, "sampel permukaan air ditemukan");
+
+  // Pastikan bukit & punggung gunung juga terbentang alami di peta 64x64
+  const big = Generator.generate(new Grid(64, 64), { seed: 20261129 });
+  let mountains = 0;
+  for (let y = 0; y < big.height; y++) {
+    for (let x = 0; x < big.width; x++) {
+      if (big.getTile(x, y) === "mountain") mountains++;
+    }
+  }
+  assert.ok(mountains > 5, "peta memiliki punggung bukit berbatu alami");
 
   // Tinggi bikubik di titik dalam peta harus berhingga dan halus
   const h1 = surf.rawHeightAt(18.25, 18.25);
@@ -71,12 +81,19 @@ test("terrain-surface: fastNoise2 deterministik dalam rentang 0..1", () => {
   assert.ok(a >= 0 && a <= 1);
 });
 
-test("wind: medan angin berubah halus terhadap ruang & waktu", () => {
+test("wind: medan angin, gelombang hembusan, & arah lokal konsisten", () => {
   const w0 = windAt(10, 10, 0);
   const w1 = windAt(10, 10, 1.5);
   assert.notEqual(w0, w1, "angin bergerak seiring waktu");
   assert.ok(Math.abs(treeSwayAt(10, 10, 0.5)) < 0.25, "goyangan pohon wajar");
   assert.ok(Number.isFinite(grassSwayAt(10, 10, 2.0)));
+
+  const gf = gustFrontAt(14, 22, 1.2);
+  assert.ok(gf >= 0 && gf <= 1, "intensitas gelombang hembusan dalam rentang 0..1");
+
+  const dir = windDirAt(14, 22, 1.2);
+  const mag = Math.hypot(dir.x, dir.y);
+  assert.ok(Math.abs(mag - 1) < 1e-6, "vektor arah angin tetap ternormalisasi");
 });
 
 test("atmosphere: siklus langit 24 jam, siang/malam, & jam emas konsisten", () => {
