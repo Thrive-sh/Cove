@@ -20,6 +20,22 @@ export class Camera {
     this.inertia = opts.inertia ?? 0.9;
     this.vx = 0;
     this.vy = 0;
+    this._lastMoveMs = -1000;
+  }
+
+  _nowMs() {
+    return typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
+
+  /** Tandai bahwa kamera baru saja bergerak / di-zoom. */
+  touchMove() {
+    this._lastMoveMs = this._nowMs();
+  }
+
+  /** True bila kamera sedang aktif digeser, meluncur, atau di-zoom. */
+  isMoving(settleMs = 95) {
+    if (Math.abs(this.vx) >= 0.1 || Math.abs(this.vy) >= 0.1) return true;
+    return this._nowMs() - this._lastMoveMs < settleMs;
   }
 
   setViewport(width, height) {
@@ -66,12 +82,14 @@ export class Camera {
     this.x -= dx / this.zoom;
     this.y -= dy / this.zoom;
     this.clampToWorld(false);
+    this.touchMove();
   }
 
   /** Pan dengan kelembaman (dipakai saat jari dilepas). */
   fling(dx, dy) {
     this.vx = -dx / this.zoom;
     this.vy = -dy / this.zoom;
+    this.touchMove();
   }
 
   update(dt = 1 / 60) {
@@ -88,6 +106,7 @@ export class Camera {
     this.vx *= decay;
     this.vy *= decay;
     this.clampToWorld(false);
+    this.touchMove();
   }
 
   /** Zoom di sekitar titik layar tertentu (mis. tengah dua jari). */
@@ -102,14 +121,17 @@ export class Camera {
     this.x += before.x - after.x;
     this.y += before.y - after.y;
     this.clampToWorld(false);
+    this.touchMove();
   }
 
   zoomBy(factor) {
     this.zoom = clamp(this.zoom * factor, this.minZoom, this.maxZoom);
+    this.touchMove();
   }
 
   setZoom(level) {
     this.zoom = clamp(level, this.minZoom, this.maxZoom);
+    this.touchMove();
   }
 
   /** Titik tengah layar (koordinat piksel layar CSS). */
